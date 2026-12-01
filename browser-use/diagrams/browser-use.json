@@ -1,0 +1,210 @@
+{
+  "title": "Browser Use 1.0 — a persistent REPL, no judge",
+  "repo": "https://github.com/browser-use/browser-use",
+  "sha": "070be98109c03f04a95f704533e8f6e9868d0525",
+  "nodes": [
+    {
+      "id": "agent",
+      "step": 1,
+      "label": "Agent (0.x API shell)",
+      "sub": "agent/service.py",
+      "x": 20,
+      "y": 60,
+      "w": 240,
+      "h": 96,
+      "grade": "verified",
+      "links": [
+        {
+          "label": "service.py:415-419",
+          "url": "https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/service.py#L415-L419"
+        }
+      ],
+      "excerpt": "async def run(self, max_steps: int = 100, timeout: float = 1700"
+    },
+    {
+      "id": "loop",
+      "step": 2,
+      "label": "Pydantic AI loop",
+      "sub": "agent/loop.py",
+      "x": 20,
+      "y": 190,
+      "w": 240,
+      "h": 96,
+      "grade": "verified",
+      "links": [
+        {
+          "label": "loop.py:1064-1160",
+          "url": "https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L1064-L1160"
+        }
+      ],
+      "excerpt": "tools=[Tool(python, max_retries=TOOL_RETRIES, sequential=True), *tools],"
+    },
+    {
+      "id": "repl",
+      "step": 3,
+      "label": "Repl (parent side)",
+      "sub": "repl/session.py",
+      "x": 20,
+      "y": 320,
+      "w": 240,
+      "h": 96,
+      "grade": "verified",
+      "links": [
+        {
+          "label": "session.py:453-549",
+          "url": "https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/session.py#L453-L549"
+        }
+      ],
+      "excerpt": "async def call(self, op: str, code: str, timeout: float) -> dict[str, Any]:"
+    },
+    {
+      "id": "worker",
+      "step": 4,
+      "label": "REPL worker process",
+      "sub": "repl/worker.py",
+      "x": 20,
+      "y": 450,
+      "w": 240,
+      "h": 96,
+      "grade": "verified",
+      "links": [
+        {
+          "label": "worker.py:960-975",
+          "url": "https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/worker.py#L960-L975"
+        }
+      ],
+      "excerpt": "def checkpoint(filename, value, partial=False):"
+    },
+    {
+      "id": "browser",
+      "step": 5,
+      "label": "Browser (4 kinds)",
+      "sub": "browser/browser.py",
+      "x": 430,
+      "y": 60,
+      "w": 240,
+      "h": 96,
+      "grade": "verified",
+      "links": [
+        {
+          "label": "browser.py:48",
+          "url": "https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/browser/browser.py#L48"
+        }
+      ],
+      "excerpt": "KINDS = ('cloud', 'chromium', 'chrome')"
+    },
+    {
+      "id": "delivery",
+      "step": 8,
+      "label": "Delivery guards",
+      "sub": "verdict + checks · loop.py",
+      "x": 430,
+      "y": 450,
+      "w": 240,
+      "h": 96,
+      "grade": "verified",
+      "links": [
+        {
+          "label": "loop.py:233-271",
+          "url": "https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L233-L271"
+        }
+      ],
+      "excerpt": "def check_delivery(ctx: RunContext[Session], value: Any) -> None:"
+    },
+    {
+      "id": "helpers",
+      "step": 6,
+      "label": "browser-harness + CDP",
+      "sub": "external package, pre-imported",
+      "x": 430,
+      "y": 190,
+      "w": 240,
+      "h": 96,
+      "grade": "docs",
+      "links": [
+        {
+          "label": "prompt.py:5-43",
+          "url": "https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/prompt.py#L5-L43"
+        }
+      ],
+      "excerpt": "Browser primitives (browser-harness, pre-imported; one attached tab at a time):"
+    },
+    {
+      "id": "workspace",
+      "step": 7,
+      "label": "Workspace files",
+      "sub": "cells, checkpoints, partial.json",
+      "x": 430,
+      "y": 320,
+      "w": 240,
+      "h": 96,
+      "grade": "verified",
+      "links": [
+        {
+          "label": "worker.py:671-682",
+          "url": "https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/worker.py#L671-L682"
+        }
+      ],
+      "excerpt": "checkpoint(filename, value, partial=True) atomically saves JSON"
+    }
+  ],
+  "edges": [
+    {
+      "from": "agent",
+      "to": "loop",
+      "label": "build_agent + run(task)"
+    },
+    {
+      "from": "agent",
+      "to": "browser",
+      "label": "Browser.start()",
+      "label_dx": -25
+    },
+    {
+      "from": "loop",
+      "to": "repl",
+      "label": "python tool: one cell at a time"
+    },
+    {
+      "from": "repl",
+      "to": "worker",
+      "label": "exec / eval over local socket"
+    },
+    {
+      "from": "worker",
+      "to": "helpers",
+      "label": "helpers + raw cdp()"
+    },
+    {
+      "from": "helpers",
+      "to": "browser",
+      "label": "drives the attached tab",
+      "label_dx": -300,
+      "label_dy": 25
+    },
+    {
+      "from": "loop",
+      "to": "delivery",
+      "label": "finish / finish_from_repl",
+      "label_dx": -45
+    },
+    {
+      "from": "delivery",
+      "to": "workspace",
+      "label": "guards: linked files must exist",
+      "label_dx": -300,
+      "label_dy": 25
+    },
+    {
+      "from": "worker",
+      "to": "workspace",
+      "label": "cell files, checkpoints",
+      "label_dx": -30
+    },
+    {
+      "from": "workspace",
+      "to": "loop",
+      "label": "last partial salvages a dead run"
+    }
+  ]
+}

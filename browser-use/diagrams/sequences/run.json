@@ -1,0 +1,24 @@
+{
+  "title": "One task through the REPL loop — and how it ends",
+  "subtitle": "Cells do the work; delivery is a guarded phase, and there is no judge pass: the verdict is the model's own",
+  "participants": ["User", "Agent (service)", "Pydantic AI loop", "Repl (parent)", "REPL worker", "Browser (CDP)"],
+  "messages": [
+    { "from": 0, "to": 1, "label": "task" },
+    { "from": 1, "to": 2, "label": "preflight, then run(task, max_steps=100, timeout=1700)" },
+    { "from": 2, "to": 3, "label": "python(code): one cell" },
+    { "from": 3, "to": 4, "label": "exec cell n (localhost socket, one at a time)" },
+    { "from": 4, "to": 5, "label": "helpers / cdp('Domain.method', ...)" },
+    { "from": 5, "to": 4, "label": "page state, buffered events", "dashed": true },
+    { "from": 4, "to": 3, "label": "output clipped at 12,000 chars + up to 4 images", "dashed": true },
+    { "from": 3, "to": 2, "label": "tool result: text + native screenshots", "dashed": true },
+    { "note": "after useful progress the cell calls checkpoint(..., partial=True): the partial survives timeout and worker loss", "span": [3, 4], "text": "checkpoint(partial=True) — progress leaves the interpreter" },
+    { "from": 2, "to": 2, "label": "repeat cells; history projected (screenshots kept: last 2 only)", "self": true },
+    { "note": "at 90% of the time budget — or steps exhausted, or the browser gone — the turn becomes delivery-only", "span": [2, 3], "text": "delivery-only turn: python refused, only finish / finish_from_repl run" },
+    { "from": 2, "to": 3, "label": "finish_from_repl(expression, success=...)" },
+    { "from": 3, "to": 4, "label": "eval: read the existing value, unprinted" },
+    { "from": 4, "to": 3, "label": "the value itself", "dashed": true },
+    { "from": 2, "to": 2, "label": "guards: non-empty, linked files exist, delivered once and alone — else one repair turn", "self": true },
+    { "from": 2, "to": 1, "label": "AgentHistoryList: status, output, the model's own success verdict", "dashed": true },
+    { "from": 1, "to": 0, "label": "result — or the last partial, if the run died first", "dashed": true }
+  ]
+}

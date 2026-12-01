@@ -416,6 +416,16 @@
     </div>
   </div>
 
+  <div class="article" id="browser-use">
+    <h2>#29 &mdash; Browser Use: one tool, a persistent REPL, and no judge</h2>
+    <p>Browser Use 1.0 deletes the two components every other browser agent in this series is built from &mdash; the serialized DOM state and the action registry &mdash; and gives the model exactly one function tool, <code>python</code>, backed by a persistent REPL (read-eval-print loop) in a killable worker process, with browser-harness helpers and raw CDP (Chrome DevTools Protocol) pre-imported. State lives in the interpreter and the workspace, not the transcript: variables survive from cell to cell, and a result can be delivered by reference out of REPL state without ever passing through a tool call. Where 0.x verified outcomes with an external judge model, 1.0 removes the judge entirely and designs the end of the run instead &mdash; a delivery-only turn at 90% of the time budget, a self-reported verdict held to an evidence rule (&ldquo;never fill it from memory&rdquo;), guards that refuse placeholder, empty or file-less deliveries, and checkpointed partial results that survive a run&rsquo;s abandonment. The trust model is stated in the docs: redaction, not sandboxing &mdash; model-written Python runs as the user.</p>
+    <div class="links">
+      <a class="primary" href="browser-use/trace.html">Follow one task end to end</a>
+      <a href="diagrams/template.html?data=../browser-use/diagrams/browser-use.json">Interactive diagram</a>
+      <a href="browser-use/">Read the article</a>
+    </div>
+  </div>
+
   <div class="article">
     <h2>Field Notes &mdash; shorter pieces between teardowns</h2>
     <p>Not every system worth dissecting runs an agent loop. Field Notes are
