@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    background: #161210; color: #ece1d3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.7; padding: 48px 24px; margin: 0;
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  a { color: #d08c4e; }
+  h1 { font-size: 1.9rem; letter-spacing: -0.02em; line-height: 1.25; margin-bottom: 16px; }
+  h2 { font-size: 1.4rem; margin: 40px 0 12px; padding-top: 8px; border-top: 1px solid #2c231b; }
+  h3 { font-size: 1.1rem; margin: 28px 0 8px; }
+  p, li { margin-bottom: 12px; }
+  blockquote {
+    border-left: 3px solid #d08c4e; padding: 4px 16px; margin: 20px 0;
+    color: #a89880; background: #1f1a15; border-radius: 0 8px 8px 0;
+  }
+  blockquote p { margin-bottom: 6px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em; background: #1f1a15; padding: 2px 6px; border-radius: 6px;
+  }
+  pre { background: #1f1a15; border: 1px solid #3a2f26; border-radius: 8px;
+        padding: 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  img { max-width: 100%; height: auto; border: 1px solid #3a2f26;
+        border-radius: 12px; margin: 20px 0; background: #1f1a15; }
+  table { border-collapse: collapse; width: 100%; margin: 20px 0; font-size: 0.92rem;
+          display: block; overflow-x: auto; }
+  th, td { border: 1px solid #3a2f26; padding: 10px 12px; text-align: left;
+           vertical-align: top; }
+  th { background: #1f1a15; }
+  ul, ol { padding-left: 24px; }
+  hr { border: none; border-top: 1px solid #2c231b; margin: 32px 0; }
+  .footnote { font-size: 0.88rem; color: #a89880; }
+  .footnote hr { margin: 40px 0 16px; }
+  sup a { text-decoration: none; }
+  .topnav { max-width: 760px; margin: 0 auto 32px; font-size: 0.9rem; }
+  .topnav a { color: #a89880; text-decoration: none; }
+  .topnav a:hover { color: #ece1d3; }
+  .diagram-cta {
+    display: block; text-align: center; margin: 28px 0; padding: 16px;
+    background: #1f1a15; border: 1px solid #3a2f26; border-radius: 12px;
+    color: #ece1d3; text-decoration: none; font-weight: 600;
+  }
+  .diagram-cta:hover { border-color: #d08c4e; }
+  .diagram-cta span { display: block; font-weight: 400; font-size: 0.88rem;
+                      color: #a89880; margin-top: 4px; }
+  .byline { color: #a89880; font-size: 0.95rem; margin: 4px 0 20px; } .byline a { color: #d08c4e; }
+</style>
+<title>Agent Harness Anatomy #29: Browser Use — one tool, a persistent REPL, and no judge</title>
+<meta name="description" content="A browser agent whose loop is a programming language: one python tool over a persistent REPL in a killable worker process, browser-harness helpers and raw CDP pre-imported, state held in the interpreter and the workspace — and, where 0.x sent results to a separate judge model, delivery guards plus a self-reported verdict held to an evidence rule.">
+<meta name="author" content="David P. S. Marques">
+<meta property="og:title" content="Agent Harness Anatomy #29: Browser Use — one tool, a persistent REPL, and no judge">
+<meta property="og:description" content="A browser agent whose loop is a programming language: one python tool over a persistent REPL in a killable worker process, browser-harness helpers and raw CDP pre-imported, state held in the interpreter and the workspace — and, where 0.x sent results to a separate judge model, delivery guards plus a self-reported verdict held to an evidence rule.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dpsm.github.io/agent-harness-anatomy/browser-use/">
+</head>
+<body>
+<main>
+<nav class="topnav"><a href="../#browser-use">&larr; Agent Harness Anatomy</a></nav>
+<h1 id="agent-harness-anatomy-29-browser-use-one-tool-a-persistent-repl-and-no-judge">Agent Harness Anatomy #29: Browser Use — one tool, a persistent REPL, and no judge</h1>
+  <p class="byline">by <a href="https://ca.linkedin.com/in/dpsmarques">David P. S. Marques</a></p>
+<blockquote>
+<p><strong>Series:</strong> Agent Harness Anatomy — top-down dissections of real agent harnesses, grounded in verifiable source code. Every behavioral claim below carries a footnote to a pinned GitHub permalink; the full evidence lives in the endnotes.</p>
+</blockquote>
+<h2 id="version-block">Version block</h2>
+<ul>
+<li><strong>Repo:</strong> <a href="https://github.com/browser-use/browser-use">browser-use/browser-use</a></li>
+<li><strong>Pinned:</strong> tag <code>1.0.0</code>, commit <code>070be98109c03f04a95f704533e8f6e9868d0525</code> (2026-11-09). The tag is lightweight, so the tag and the commit are the same SHA.</li>
+<li><strong>Language:</strong> Python, ~13,700 lines across 43 files in <code>browser_use/</code>. The harness core is three files: <code>agent/loop.py</code> (the loop, 1,320 lines), <code>repl/worker.py</code> (the cell executor, 1,139 lines) and <code>repl/session.py</code> (its parent-side controller).</li>
+<li><strong>License:</strong> MIT</li>
+<li><strong>Claim under test:</strong> a browser agent does not need a DOM dump and an action registry. Browser Use 1.0 gives the model exactly one function tool — <code>python</code> — backed by a persistent Python REPL (read-eval-print loop) in a child process, with browser-harness helpers and raw CDP (Chrome DevTools Protocol) pre-imported. The model writes code; the code drives the browser. Where 0.x verified results with an external judge model, 1.0 deletes the judge and replaces it with delivery guards inside the loop and a self-reported verdict held to an evidence rule.<sup id="fnref:1"><a class="footnote-ref" href="#fn:1">1</a></sup><sup id="fnref2:2"><a class="footnote-ref" href="#fn:2">2</a></sup></li>
+</ul>
+<p>Two framing notes. First, this teardown was read-only: the source was cloned and read, never built or executed. Second, the codebase is unusually candid about its own lineage: comments throughout cite an internal predecessor ("bu-pi", a TypeScript harness built on Pi) as the source of most mechanisms, often down to the file and line. That predecessor is not in this repo, so where a mechanism's rationale is a bu-pi war story, the article reports it as the authors' stated rationale, not as independently verified behaviour. The browser-driving layer itself — the <code>browser-harness</code> daemon and its page helpers — is an external package; this repo contains the agent, the REPL that hosts those helpers, and the contract between them.</p>
+<p><img alt="Browser Use architecture" src="figures/browser-use.svg" /></p>
+<p><a class="diagram-cta" href="../diagrams/template.html?data=../browser-use/diagrams/browser-use.json">Explore the interactive architecture diagram<span>8 nodes, 10 edges — pan, zoom, and follow every source link</span></a></p>
+<h2 id="the-mental-model">The mental model</h2>
+<p>Hold three ideas apart, because every mechanism in this codebase is one of them.</p>
+<p><strong>The action space is a programming language, not a menu.</strong> In 0.x, as in most browser agents in this series, the model picked one action per step from a registry — click this index, type into that field — over a serialized DOM state. 1.0 removes the registry, the DOM serializer and the per-step state snapshot. The model's single tool takes a string of Python; a persistent interpreter executes it with the browser helpers already imported.<sup id="fnref:3"><a class="footnote-ref" href="#fn:3">3</a></sup><sup id="fnref:4"><a class="footnote-ref" href="#fn:4">4</a></sup> Discovery is the accessibility tree, read through CDP and filtered in Python by the model itself; interaction is coordinates, keys and page JavaScript composed in code.<sup id="fnref:5"><a class="footnote-ref" href="#fn:5">5</a></sup> Anything the model can express in Python — loops over search results, batch extraction, arithmetic over scraped prices, a helper function written once and reused for an hour — is inside the action space, at the cost of one model turn per cell.</p>
+<p><strong>State lives in the interpreter and the workspace, not in the transcript.</strong> Variables, imports and functions survive from cell to cell; the conversation the provider sees is a projection of the run, not its memory.<sup id="fnref2:4"><a class="footnote-ref" href="#fn:4">4</a></sup> A result can be delivered by <em>reference</em> — <code>finish_from_repl</code> evaluates an expression in the REPL and delivers the existing value through the output schema, so the run's largest artifact never has to be re-typed into a tool call.<sup id="fnref:6"><a class="footnote-ref" href="#fn:6">6</a></sup> Files in the workspace are the second tier of state, and a <code>checkpoint()</code> helper makes them the run's insurance policy (below).</p>
+<p><strong>The end of the run is a designed phase, not an event.</strong> A run does not simply stop when the model stops. At 90% of the time budget — earlier on short budgets, so the delivery request gets up to 30 seconds — the loop switches to a delivery-only turn: the model is told to deliver now, and the request is restricted so that finishing is the only thing it can do.<sup id="fnref:7"><a class="footnote-ref" href="#fn:7">7</a></sup><sup id="fnref:8"><a class="footnote-ref" href="#fn:8">8</a></sup> The delivery itself is then inspected by guards that can refuse it and demand a repair. And if the run dies anyway — timeout, step limit, provider error — the last checkpointed partial result is returned in its place.<sup id="fnref:9"><a class="footnote-ref" href="#fn:9">9</a></sup> Most harnesses in this series treat termination as the absence of further steps; this one treats it as a protocol.</p>
+<h2 id="the-core-loop">The core loop</h2>
+<p>The public surface is the 0.x one: <code>Agent(task, llm, browser).run()</code> returns an <code>AgentHistoryList</code> with status, text, output, steps, usage and cost.<sup id="fnref:10"><a class="footnote-ref" href="#fn:10">10</a></sup> Under it, <code>build_agent()</code> constructs a Pydantic AI agent whose capabilities do the real work, and <code>run()</code> drives it under an overall timeout with graceful degradation — it never raises for agent or provider failures, converting them into a status and, where possible, a partial result.<sup id="fnref:11"><a class="footnote-ref" href="#fn:11">11</a></sup></p>
+<p>A step is one model request. The model answers with text, a <code>python</code> call, or a delivery. <code>python</code> calls within one response run sequentially — deliberately, because each cell's deadline is measured from its own start, and a queued cell measured from the response's start could run past the delivery point.<sup id="fnref:12"><a class="footnote-ref" href="#fn:12">12</a></sup> The tool's retry budget is effectively unbounded (<code>TOOL_RETRIES = 1_000_000</code>): a rejected or malformed call returns its error to the model and the run continues, bounded by steps and time rather than by a retry counter that two bad calls in a row could exhaust.<sup id="fnref:13"><a class="footnote-ref" href="#fn:13">13</a></sup></p>
+<p>Around that simple cycle sit five capabilities, each a small state machine of its own:</p>
+<ul>
+<li><strong>BrowserLoop</strong> prunes old screenshots from the history (only the last two image-bearing tool results keep their images), enforces the delivery-only turn, applies per-request deadlines, retries one transient provider error per run, and wraps custom-tool execution with secret redaction and delivery-turn refusal.<sup id="fnref:14"><a class="footnote-ref" href="#fn:14">14</a></sup><sup id="fnref2:15"><a class="footnote-ref" href="#fn:15">15</a></sup></li>
+<li><strong>Compaction</strong>, in two flavours (below), keeps long runs inside the context window.</li>
+<li><strong>StreamResponses</strong> forces every OpenAI Responses request to stream, because the gateway cuts a non-streamed request at 300 seconds; hooks still see one assembled response.<sup id="fnref2:16"><a class="footnote-ref" href="#fn:16">16</a></sup></li>
+<li><strong>Recording</strong> keeps the telemetry of every model-request attempt.</li>
+<li>The <strong>delivery guards</strong> (below) ride on the output tools themselves.</li>
+</ul>
+<p>Bounds: <code>run()</code> defaults to 100 steps and a 1,700-second timeout; the request limit is set to max_steps + 1, reserving the last request for delivery.<sup id="fnref2:10"><a class="footnote-ref" href="#fn:10">10</a></sup><sup id="fnref2:11"><a class="footnote-ref" href="#fn:11">11</a></sup></p>
+<h2 id="one-turn-traced">One turn, traced</h2>
+<p>Take a generic research-and-extract task — "collect the prices of these twelve products and deliver them as JSON" — and follow one middle turn.</p>
+<ol>
+<li><strong>The request goes out as a projection.</strong> Before the model is called, BrowserLoop rewrites the history in place: screenshots older than the last two are replaced with the text <code>[older screenshot removed]</code>, so the request carries the recent visual state and the full textual one.<sup id="fnref2:14"><a class="footnote-ref" href="#fn:14">14</a></sup> If compaction is due, the request instead opens with a checkpoint message (see Subsystem inventory).</li>
+<li><strong>The model writes a cell.</strong> Not "click element 14" — a short program: read the accessibility tree, filter nodes by role and name in Python, scroll the first match into view, read its box model, click its centre, then extract the price elements with <code>js()</code> and append them to a <code>records</code> list that already holds the previous products.<sup id="fnref7:5"><a class="footnote-ref" href="#fn:5">5</a></sup></li>
+<li><strong>The cell crosses to the worker.</strong> The parent <code>Repl</code> holds one lock — cells run one at a time — and sends <code>{op: 'exec', code, n}</code> over a localhost socket to the worker subprocess, which authenticated itself with a random token when it connected back.<sup id="fnref4:17"><a class="footnote-ref" href="#fn:17">17</a></sup></li>
+<li><strong>The worker compiles and runs it.</strong> The code is parsed and its final expression statement is rewritten into a display call, so the cell prints its last expression like a notebook; top-level <code>await</code> is allowed for the model's own async code, while the browser helpers are synchronous.<sup id="fnref:18"><a class="footnote-ref" href="#fn:18">18</a></sup> Everything the cell prints — including anything its subprocesses print — is pumped through a redactor into a per-cell file, <code>workspace/.browser-use/cells/NNNN.txt</code>.</li>
+<li><strong>The result comes back clipped and, sometimes, visual.</strong> Output is cut at 12,000 characters with a pointer to the full captured file; up to four images produced during the cell (screenshots are the usual case) return as native images alongside the text.<sup id="fnref:19"><a class="footnote-ref" href="#fn:19">19</a></sup> An exception returns as a trimmed traceback — the cell's own frames kept, installed-package frames dropped, partly so absolute paths from the user's machine do not leak to the provider.</li>
+<li><strong>The model checkpoints its progress.</strong> Every few products, the cell calls <code>checkpoint('records.json', records, partial=True)</code>, which atomically writes the JSON and mirrors it as the run's standing partial result.<sup id="fnref:20"><a class="footnote-ref" href="#fn:20">20</a></sup> This is the habit the whole failure model leans on: progress exists outside the interpreter, in the workspace, before it is needed.</li>
+<li><strong>The turn ends; the loop repeats.</strong> Nothing about the page was serialized into a state object by the harness. What the model knows of the page is what its code chose to read — which is precisely the trade this design makes, and the next sections keep returning to it.</li>
+</ol>
+<p><a class="diagram-cta" href="trace.html">Play the 10-step trace<span>follow one task — prices are extracted cell by cell, progress is checkpointed as a partial, a hung cell costs the interpreter, and delivery arrives as a guarded phase, not an event</span></a></p>
+<h2 id="the-repl-is-the-harness">The REPL is the harness</h2>
+<p>The worker deserves a closer look, because in this design the worker <em>is</em> the action layer.</p>
+<p><strong>Namespace.</strong> The worker installs the browser-harness helpers into one persistent globals dict, plus raw <code>cdp()</code> — any CDP command, to the attached tab or to another session by id — and, in <code>ultrafast</code> mode, a <code>bu</code> object wrapping accessibility-tree helpers.<sup id="fnref:21"><a class="footnote-ref" href="#fn:21">21</a></sup><sup id="fnref2:5"><a class="footnote-ref" href="#fn:5">5</a></sup> The system prompt is written accordingly: it teaches primitives and idioms (focus a field via <code>DOM.focus</code>, never click a native <code>&lt;select&gt;</code> because its popup lives outside the page, complete a clipped checkbox by clicking its visible label) instead of enumerating actions.<sup id="fnref3:5"><a class="footnote-ref" href="#fn:5">5</a></sup></p>
+<p><strong>Isolation is process-level, and it is about blast radius, not sandboxing.</strong> The worker runs in its own process group (a job object on Windows), with a watchdog that kills it if the parent dies. A cell that overruns its deadline — 120 seconds by default — costs the whole tree: the parent kills the group and restarts the worker.<sup id="fnref:17"><a class="footnote-ref" href="#fn:17">17</a></sup><sup id="fnref:22"><a class="footnote-ref" href="#fn:22">22</a></sup> The restart message to the model is exact about the semantics: Python variables are lost; files, checkpoints and browser state survive; "actions may already have happened; inspect before retrying." The system prompt turns that into a rule: a failed call may have partially executed, so inspect — never replay uncertain actions automatically.<sup id="fnref4:5"><a class="footnote-ref" href="#fn:5">5</a></sup> A hung cell therefore degrades the run's memory, never the run.</p>
+<p><strong>The browser cannot be swapped by accident.</strong> The worker's environment is allowlisted, and the CDP discovery variables are rigged: <code>BU_CDP_WS</code> points at a dead port and the daemon flag requires the existing daemon, so a cell that naively calls the browser-harness CLI reuses this run's browser or fails — it cannot discover and attach to the user's own Chrome.<sup id="fnref:23"><a class="footnote-ref" href="#fn:23">23</a></sup> If the browser genuinely dies, the parent flags it and the model's next turn becomes delivery-only: a model without a browser is sent to deliver what it has, not to go looking for another one.<sup id="fnref:24"><a class="footnote-ref" href="#fn:24">24</a></sup></p>
+<p><strong>The browser itself is a choice of four.</strong> <code>Browser</code> kinds are <code>cloud</code> (a Browser Use Cloud browser, the default), <code>chromium</code> (a locally launched browser), <code>chrome</code> (the user's open Chrome, driven through the daemon) and <code>cdp_url</code> (attach to any CDP endpoint).<sup id="fnref:25"><a class="footnote-ref" href="#fn:25">25</a></sup> The agent code does not change across them; only the prompts about downloads and captcha solving do.</p>
+<h2 id="delivery-guards-and-the-missing-judge">Delivery, guards, and the missing judge</h2>
+<p>0.x Browser Use ended a run by sending the result to a separate judge model. Anyone reading 1.0 for the equivalent component will not find it: the judge is gone, and the removal is documented in the compatibility layer rather than announced. The 0.x options <code>use_judge</code>, <code>judge_llm</code> and <code>ground_truth</code> map to an empty string in the removed-options table — silently dropped — and <code>use_judge</code> also sits in the warn-and-run IGNORED set.<sup id="fnref:2"><a class="footnote-ref" href="#fn:2">2</a></sup> The 0.x <code>validate_output</code> option maps to a single sentence: "result.success, the agent's own verdict." The legacy import hook resolves the whole <code>browser_use.agent.judge</code> module, and its <code>JudgementResult</code> type, to the same sentence.<sup id="fnref:26"><a class="footnote-ref" href="#fn:26">26</a></sup></p>
+<p>What replaced the judge is three smaller mechanisms, each aimed at a failure the authors evidently met in practice:</p>
+<p><strong>A verdict with an evidence rule.</strong> <code>finish</code> and <code>finish_from_repl</code> take a <code>success</code> argument whose schema description is an instruction: true only when the result delivers what the task asked for and <em>every value was observed in this session</em>; false when blocked, refused, partial, or when a requested value was not found — "never fill it from memory."<sup id="fnref:27"><a class="footnote-ref" href="#fn:27">27</a></sup> The verdict is self-reported, but it is not a free-text claim; it is a required, typed field on the delivery call, and the run's result object keeps it separate from the delivered value.</p>
+<p><strong>Guards on the delivery call.</strong> <code>check_delivery</code> runs once per run over the delivered value: a placeholder (no alphanumeric content), an empty structured result, or a delivery that links or names files which do not exist in the workspace — downloads included — is refused with a repair instruction: deliver the existing records from the REPL, or the full answer inline, and do not repeat browser actions.<sup id="fnref:28"><a class="footnote-ref" href="#fn:28">28</a></sup> <code>check_split_delivery</code> refuses a finish that shares its model response with another delivery call or with any call after it — the framework ends the run at the first output, so a stub finish emitted before the real one in the same response would otherwise become the result.<sup id="fnref:29"><a class="footnote-ref" href="#fn:29">29</a></sup> A plain-text ending, and the pathological case of a tool call written out as text markup, each earn exactly one delivery-repair turn before text is accepted as the answer.<sup id="fnref:30"><a class="footnote-ref" href="#fn:30">30</a></sup></p>
+<p><strong>A salvage path.</strong> If the run nevertheless ends without a validated delivery — timeout, step exhaustion, an error — <code>run()</code> falls back to the last <code>partial=True</code> checkpoint, secret-redacted, as the output.<sup id="fnref2:9"><a class="footnote-ref" href="#fn:9">9</a></sup><sup id="fnref3:11"><a class="footnote-ref" href="#fn:11">11</a></sup> Abandoning the run does not abandon the work.</p>
+<p>The honest summary of the verification story is that it is asymmetric. The delivery is checked — for existence, for non-emptiness, for being delivered once and alone. The <em>work</em> is not re-checked at all: no component re-reads the pages, replays the actions, or compares the result against the task except the acting model itself, in-loop, under a system prompt that insists on observed evidence and warns that "schema validity does not prove factual correctness."<sup id="fnref5:5"><a class="footnote-ref" href="#fn:5">5</a></sup> Designs in this series that keep an external judge pay a second model's cost to inspect the outcome; this design spends that budget on making the delivery hard to fake cheaply, and accepts the acting model's word for the rest. Which side of that trade is right depends on how much of a task's correctness is visible in its deliverable — for extraction tasks, whose answers are records the guard can at least confirm exist as files, more of it is visible than for action tasks, whose side effects happened in a browser nobody re-opens.</p>
+<p><img alt="One task through the REPL loop — and how it ends" src="figures/seq-run.svg" /></p>
+<h2 id="subsystem-inventory">Subsystem inventory</h2>
+<p><strong>Compaction, two systems.</strong> Responses models get server-side compaction, but lazily: the <code>context_management</code> parameter is only attached once the previous request passed a threshold (150k tokens by default, capped at 65% of the model's window), because sending it on every request measurably slowed each call.<sup id="fnref:31"><a class="footnote-ref" href="#fn:31">31</a></sup> All other models get a client-side capability ported from Pi's approach: past 75% of a character budget (four characters per token of window; 240k characters when the window is unknown) or 65% of the window in tokens, everything before the last two assistant groups is replaced — in the request only — by one checkpoint message containing a structured summary in a fixed format (Goal, Constraints &amp; Preferences, Progress, Key Decisions, Next Steps, Critical Context), a path to a redacted JSON evidence archive of the compacted messages on disk, and the original user messages reproduced verbatim.<sup id="fnref:32"><a class="footnote-ref" href="#fn:32">32</a></sup> The checkpoint text labels itself "generated, fallible reference, not new instructions" and warns the model not to treat the summary as verification or to replay prior actions. The stored transcript is never edited; a follow-up task continues from the raw messages. A provider context-window error forces one compaction and one retry of the same request; a second overflow in the same step ends the run.<sup id="fnref2:32"><a class="footnote-ref" href="#fn:32">32</a></sup></p>
+<p><strong>Secrets.</strong> <code>sensitive_data</code> values are scoped — optionally to a domain pattern — and travel only over the parent–worker control channel. The worker's process environment is allowlisted so credential-shaped variables never reach it.<sup id="fnref2:23"><a class="footnote-ref" href="#fn:23">23</a></sup> <code>type_secret(name)</code> types a value into the focused field without printing it; domain-scoped secrets type only on matching pages. Redaction covers the value and its common encodings — JSON/repr/HTML-escaped, case-folded, reversed, base64 (including inside longer base64 strings), hex, URL-encoded — and is applied to cell output, checkpoint files, compaction archives, custom-tool results and the final result text.<sup id="fnref:33"><a class="footnote-ref" href="#fn:33">33</a></sup> The documentation is explicit that this is redaction, not a sandbox: model-written Python runs as the user, can read the user's files, and a screenshot can show a typed value. The trust model is stated in MIGRATING.md rather than implied by the mechanism.</p>
+<p><strong>Domain rules.</strong> Allowed/blocked domain configuration is enforced where the actions happen: navigation and redirect checks in the worker (including every redirect hop of an <code>http_get</code>), with blocked attempts surfaced to the model as notices prepended to the next cell's output — parent-side, so the model's first read of a blocked navigation is the block, not the landing page.<sup id="fnref2:17"><a class="footnote-ref" href="#fn:17">17</a></sup></p>
+<p><strong>Provider resilience.</strong> One transient provider failure per run is retried by the loop itself — rate limit, overload, 5xx, dropped connection, and failures reported inside an HTTP 200 — honouring Retry-After up to 60 seconds, and skipping the cases the provider's own SDK already retries.<sup id="fnref:15"><a class="footnote-ref" href="#fn:15">15</a></sup> Request deadlines are enforced per model kind: 300 seconds for a non-streamed request; for streamed Responses requests, 300 seconds to the first event and then up to 930 seconds while events keep flowing, so the gateway's own stream limit arrives first.<sup id="fnref:16"><a class="footnote-ref" href="#fn:16">16</a></sup></p>
+<p><strong>Modes and extras.</strong> <code>mode='ultrafast'</code> adds the <code>bu</code> accessibility helpers and has the worker print page state after each cell. Optional hosted extras ride along when configured: an automatic captcha solver the model invokes with <code>solve_captcha()</code> and then waits on, and a <code>search()</code> helper answered by the parent process so the API key never enters the worker.<sup id="fnref6:5"><a class="footnote-ref" href="#fn:5">5</a></sup><sup id="fnref3:17"><a class="footnote-ref" href="#fn:17">17</a></sup> Telemetry (a recorder in the loop, a stats module in the worker) counts cells, retries, compactions, downloads and costs per run; cost is the gateway's actual charge where one exists, never a retail estimate substituted for it.<sup id="fnref4:11"><a class="footnote-ref" href="#fn:11">11</a></sup></p>
+<h2 id="extension-points">Extension points</h2>
+<ul>
+<li><strong>Custom tools.</strong> A <code>Tools()</code> registry of plain functions becomes extra Pydantic AI tools beside <code>python</code> — the one concession to the 0.x action model. They run in the parent process, so the loop redacts their results itself, refuses to hand them secret placeholders (a tool silently given <code>&lt;secret:name&gt;</code> would send it on as a password), and converts their exceptions into error results the model can recover from.<sup id="fnref:34"><a class="footnote-ref" href="#fn:34">34</a></sup><sup id="fnref:35"><a class="footnote-ref" href="#fn:35">35</a></sup> The names <code>python</code>, <code>finish</code> and <code>finish_from_repl</code> are reserved.</li>
+<li><strong>Instructions.</strong> The core system prompt is fixed; <code>extend_system_message</code> (surfaced as <code>instructions</code>) appends to it. The workspace path and the secret names are injected per run as dynamic instructions.<sup id="fnref2:12"><a class="footnote-ref" href="#fn:12">12</a></sup></li>
+<li><strong>Output schemas.</strong> <code>output_type</code> / <code>output_model_schema</code> make <code>finish</code> and <code>finish_from_repl</code> typed: the REPL expression's value is validated against the schema, with one repair path for a string delivered where JSON was expected and vice versa.<sup id="fnref2:6"><a class="footnote-ref" href="#fn:6">6</a></sup></li>
+<li><strong>Models.</strong> Any Pydantic AI model — string refs for OpenAI (Responses or chat), Anthropic, Google and OpenAI-compatible endpoints — with behaviour branching on the model kind: reasoning settings, compaction flavour, caching and retry policy are all selected in <code>build_agent()</code>, not configured per call.<sup id="fnref3:12"><a class="footnote-ref" href="#fn:12">12</a></sup></li>
+<li><strong>The CLI and MCP surfaces.</strong> <code>browser_use/cli.py</code> and the <code>--cli-mcp</code> server pipe Python to the same harness, so the REPL is also the integration surface for other agents.<sup id="fnref:36"><a class="footnote-ref" href="#fn:36">36</a></sup></li>
+<li><strong>Follow-up tasks.</strong> <code>add_new_task</code> / a second <code>run()</code> continues the same transcript and workspace; cell numbering continues too, so a follow-up's cells never overwrite the files an earlier transcript points to.<sup id="fnref5:17"><a class="footnote-ref" href="#fn:17">17</a></sup></li>
+</ul>
+<h2 id="tradeoffs">Tradeoffs</h2>
+<ul>
+<li><strong>Expressiveness against legibility.</strong> A Python action space can do in one cell what an action registry needs a dozen steps for, and the model can build its own abstractions as it goes. The cost is that a run's behaviour is a program written on the fly: harder to predict, harder to allowlist, and only as reviewable as the cell files it leaves behind. The harness mitigates with records (every cell's output is a file; telemetry counts what happened) rather than with restrictions.</li>
+<li><strong>No per-action approval surface.</strong> Because actions are code, there is no natural point for a human-in-the-loop confirmation per click — the 0.x approval-adjacent options map to cancellation callbacks or to nothing. Control is exerted at the boundaries instead: domain rules, the workspace, the browser choice, the budget. Users who need per-action consent will not find a hook for it in 1.0.</li>
+<li><strong>State that can evaporate.</strong> REPL state is the run's working memory, and a single hung cell deletes it. The design's answer is cultural as much as mechanical: the prompt teaches checkpointing, partials make checkpointing pay off, and the delivery machinery can ship what survives. But a model that keeps everything in variables and never checkpoints gets the full loss the restart message describes.</li>
+<li><strong>Verification by construction, not inspection.</strong> As covered above: the guards make a lazy or malformed delivery expensive, and the verdict is bound to an evidence rule, but nothing audits the work itself. The design is coherent — a judge reading the same transcript would mostly re-derive what the acting model already claimed — and it is also a genuine transfer of trust to the acting model, which the reader should see clearly.</li>
+<li><strong>A hard dependency on an external harness layer.</strong> The browser primitives this repo's prompt teaches live in the separate <code>browser-harness</code> package, and the default browser and default model are hosted services. The repo is the agent and its contract; running the pinned code end-to-end means accepting those external pieces as part of the system.</li>
+</ul>
+<h2 id="comparison-matrix-row">Comparison-matrix row</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Dimension</th>
+<th>Browser Use (1.0.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Agent loop</td>
+<td>Pydantic AI loop around a single <code>python</code> tool; one model request per step, sequential cells; bounded by max_steps (default 100) + wall-clock timeout (default 1,700 s); final phase is a forced delivery-only turn at 90% of the time budget</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Tool system</td>
+<td>One built-in function tool (<code>python</code>) into a persistent REPL with browser-harness helpers + raw CDP pre-imported; optional custom <code>Tools()</code> functions run in-process; delivery via <code>finish</code> / <code>finish_from_repl</code> output tools</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Model providers</td>
+<td>Pydantic AI models: OpenAI Responses (default, via the Browser Use gateway), OpenAI-compatible chat, Anthropic, Google; behaviour (reasoning, compaction, retries) branches on model kind</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Prompt construction</td>
+<td>Fixed system prompt teaching REPL idioms and CDP primitives; per-run dynamic instructions add the workspace path and secret names; mode and browser kind append situational paragraphs</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Memory/session</td>
+<td>REPL interpreter state (variables/imports) + workspace files + checkpoints; transcript is a projection — image pruning (last 2 screenshots), compaction checkpoints with on-disk evidence archives; partial results survive timeout</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Reasoning/planning</td>
+<td>No planner, no loop detection; the model plans in code across cells; structured self-summary only as a compaction artifact</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Extensibility</td>
+<td>Custom tools, appended instructions, output schemas, four browser kinds, CLI + MCP surfaces, follow-up tasks on one transcript</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Interfaces</td>
+<td>Python API (<code>Agent.run()</code> / <code>run_sync</code>), CLI, MCP server; 0.x API kept as a compatibility shell with removed options raising named alternatives</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Failure handling</td>
+<td>Killable worker (cell timeout kills the tree, state loss is bounded and announced); one transient provider retry per run; delivery guards with one-shot repairs; partial-result salvage on timeout/max_steps/error</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Security model</td>
+<td>Redaction, not sandboxing (stated in the docs): allowlisted worker environment, secrets typed via <code>type_secret</code> and redacted in all outputs incl. encodings, domain allow/block rules enforced in the worker; model code runs as the user</td>
+</tr>
+</tbody>
+</table>
+<h2 id="endnotes">Endnotes</h2>
+<section class="footnote">
+<hr />
+<ol>
+<li id="fn:1">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L1-L5"><code>browser_use/agent/loop.py#L1-L5</code></a> — the module docstring states the design: "Browser agent = Pydantic AI loop + one persistent Python REPL running browser-harness", and lists the carried-over learnings (finish_from_repl, screenshot pruning, compaction, one delivery turn near budget, partial results that survive timeouts, a killable worker).&#160;<a class="footnote-backref" href="#fnref:1">&#8617;</a></p>
+</li>
+<li id="fn:2">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/service.py#L100"><code>browser_use/agent/service.py#L100</code></a> — <code>use_judge</code>, <code>judge_llm</code> and <code>ground_truth</code> in the removed-options table mapped to <code>''</code> (dropped); <code>use_judge</code> also appears in the IGNORED warn-and-run set at L153.&#160;<a class="footnote-backref" href="#fnref:2">&#8617;</a><a class="footnote-backref" href="#fnref2:2" title="Jump back to footnote 2 in the text">&#8617;</a></p>
+</li>
+<li id="fn:3">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L1147"><code>browser_use/agent/loop.py#L1147</code></a> — <code>build_agent</code> registers exactly one function tool, <code>Tool(python, max_retries=TOOL_RETRIES, sequential=True)</code>, plus any caller-supplied custom tools.&#160;<a class="footnote-backref" href="#fnref:3">&#8617;</a></p>
+</li>
+<li id="fn:4">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L159-L197"><code>browser_use/agent/loop.py#L159-L197</code></a> — the <code>python</code> tool: "Run Python in the persistent REPL (browser-harness helpers and raw cdp() pre-imported)… variables survive calls; the last expression is printed."&#160;<a class="footnote-backref" href="#fnref:4">&#8617;</a><a class="footnote-backref" href="#fnref2:4" title="Jump back to footnote 4 in the text">&#8617;</a></p>
+</li>
+<li id="fn:5">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/prompt.py#L5-L43"><code>browser_use/agent/prompt.py#L5-L43</code></a> — the full system prompt: helper inventory, accessibility-tree discovery idiom, CDP recipes, checkpoint guidance, the no-replay rule for uncertain actions, and the evidence rules ("Schema validity does not prove factual correctness").&#160;<a class="footnote-backref" href="#fnref:5">&#8617;</a><a class="footnote-backref" href="#fnref2:5" title="Jump back to footnote 5 in the text">&#8617;</a><a class="footnote-backref" href="#fnref3:5" title="Jump back to footnote 5 in the text">&#8617;</a><a class="footnote-backref" href="#fnref4:5" title="Jump back to footnote 5 in the text">&#8617;</a><a class="footnote-backref" href="#fnref5:5" title="Jump back to footnote 5 in the text">&#8617;</a><a class="footnote-backref" href="#fnref6:5" title="Jump back to footnote 5 in the text">&#8617;</a><a class="footnote-backref" href="#fnref7:5" title="Jump back to footnote 5 in the text">&#8617;</a></p>
+</li>
+<li id="fn:6">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L312-L332"><code>browser_use/agent/loop.py#L312-L332</code></a> — <code>finish_from_repl</code>: evaluates the expression once in the REPL (<code>eval</code> op), validates the value against the output schema, and delivers it without the value passing through the model.&#160;<a class="footnote-backref" href="#fnref:6">&#8617;</a><a class="footnote-backref" href="#fnref2:6" title="Jump back to footnote 6 in the text">&#8617;</a></p>
+</li>
+<li id="fn:7">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L145-L148"><code>browser_use/agent/loop.py#L145-L148</code></a> — <code>Session.delivery_at()</code>: the delivery-only turn starts at timeout − max(10% of timeout, min(30 s, 50% of timeout)).&#160;<a class="footnote-backref" href="#fnref:7">&#8617;</a></p>
+</li>
+<li id="fn:8">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L406-L428"><code>browser_use/agent/loop.py#L406-L428</code></a> — <code>BrowserLoop.before_model_request</code>: on budget exhaustion it sets finalizing, enqueues DELIVER_NOW (L82-L86), and restricts the request's tool choice to the delivery tools; <code>wrap_tool_execute</code> (L478) refuses <code>python</code> on that turn with NOT_RUN.&#160;<a class="footnote-backref" href="#fnref:8">&#8617;</a></p>
+</li>
+<li id="fn:9">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L150-L157"><code>browser_use/agent/loop.py#L150-L157</code></a> — <code>Session.partial()</code> reads the last <code>partial=True</code> checkpoint from <code>.browser-use/partial.json</code>, redacted; <code>run()</code> (L1243) uses it as the output fallback when a run ends without a delivery.&#160;<a class="footnote-backref" href="#fnref:9">&#8617;</a><a class="footnote-backref" href="#fnref2:9" title="Jump back to footnote 9 in the text">&#8617;</a></p>
+</li>
+<li id="fn:10">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/service.py#L415-L419"><code>browser_use/agent/service.py#L415-L419</code></a> — <code>Agent.run(max_steps=100, timeout=1700)</code>; its docstring notes the last step is a delivery-only turn and one delivery repair may follow it.&#160;<a class="footnote-backref" href="#fnref:10">&#8617;</a><a class="footnote-backref" href="#fnref2:10" title="Jump back to footnote 10 in the text">&#8617;</a></p>
+</li>
+<li id="fn:11">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L1243-L1320"><code>browser_use/agent/loop.py#L1243-L1320</code></a> — <code>run()</code>: "Run one task with graceful budgets. Never raises for agent/provider failures"; converts timeouts and exceptions into status + partial output, and computes usage/cost (gateway charge where present).&#160;<a class="footnote-backref" href="#fnref:11">&#8617;</a><a class="footnote-backref" href="#fnref2:11" title="Jump back to footnote 11 in the text">&#8617;</a><a class="footnote-backref" href="#fnref3:11" title="Jump back to footnote 11 in the text">&#8617;</a><a class="footnote-backref" href="#fnref4:11" title="Jump back to footnote 11 in the text">&#8617;</a></p>
+</li>
+<li id="fn:12">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L1064-L1160"><code>browser_use/agent/loop.py#L1064-L1160</code></a> — <code>build_agent</code>: model-kind branching, capability assembly, the sequential-tool comment (a queued cell timed from the response's start "ran past the delivery point"), and dynamic workspace/secrets instructions.&#160;<a class="footnote-backref" href="#fnref:12">&#8617;</a><a class="footnote-backref" href="#fnref2:12" title="Jump back to footnote 12 in the text">&#8617;</a><a class="footnote-backref" href="#fnref3:12" title="Jump back to footnote 12 in the text">&#8617;</a></p>
+</li>
+<li id="fn:13">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/tools.py#L24-L26"><code>browser_use/tools.py#L24-L26</code></a> — <code>TOOL_RETRIES = 1_000_000</code>, with the rationale: a budget of 1 ended runs on two bad calls in a row; steps and time are the real bounds.&#160;<a class="footnote-backref" href="#fnref:13">&#8617;</a></p>
+</li>
+<li id="fn:14">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L1006-L1022"><code>browser_use/agent/loop.py#L1006-L1022</code></a> — <code>_prune_images</code> keeps images only in the last <code>KEEP_IMAGE_RESULTS = 2</code> (L81) tool results, replacing older ones with "[older screenshot removed]".&#160;<a class="footnote-backref" href="#fnref:14">&#8617;</a><a class="footnote-backref" href="#fnref2:14" title="Jump back to footnote 14 in the text">&#8617;</a></p>
+</li>
+<li id="fn:15">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L429-L477"><code>browser_use/agent/loop.py#L429-L477</code></a> — <code>BrowserLoop.on_model_request_error</code>: the single per-run transient-provider retry, Retry-After honoured up to 60 s, SDK-retried cases excluded.&#160;<a class="footnote-backref" href="#fnref:15">&#8617;</a><a class="footnote-backref" href="#fnref2:15" title="Jump back to footnote 15 in the text">&#8617;</a></p>
+</li>
+<li id="fn:16">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L550-L560"><code>browser_use/agent/loop.py#L550-L560</code></a> — <code>StreamResponses</code>: every Responses request is streamed because the gateway cuts non-streamed requests at 300 s; stream deadlines are set in <code>_deadlines</code> (300 s to first event, then 930 s while events flow).&#160;<a class="footnote-backref" href="#fnref:16">&#8617;</a><a class="footnote-backref" href="#fnref2:16" title="Jump back to footnote 16 in the text">&#8617;</a></p>
+</li>
+<li id="fn:17">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/session.py#L453-L549"><code>browser_use/repl/session.py#L453-L549</code></a> — <code>Repl.call</code> / <code>_call</code>: one-cell lock, token-authenticated localhost transport (in <code>_start</code>), timeout → kill-and-restart with the RESTARTED message (L54), browser-gone reattach handling, and the after_cell hook that prepends domain-block notices.&#160;<a class="footnote-backref" href="#fnref:17">&#8617;</a><a class="footnote-backref" href="#fnref2:17" title="Jump back to footnote 17 in the text">&#8617;</a><a class="footnote-backref" href="#fnref3:17" title="Jump back to footnote 17 in the text">&#8617;</a><a class="footnote-backref" href="#fnref4:17" title="Jump back to footnote 17 in the text">&#8617;</a><a class="footnote-backref" href="#fnref5:17" title="Jump back to footnote 17 in the text">&#8617;</a></p>
+</li>
+<li id="fn:18">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/worker.py#L960-L975"><code>browser_use/repl/worker.py#L960-L975</code></a> — <code>_compile</code> rewrites a trailing expression statement into a display call; <code>_run</code> executes with top-level await support.&#160;<a class="footnote-backref" href="#fnref:18">&#8617;</a></p>
+</li>
+<li id="fn:19">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/session.py#L42"><code>browser_use/repl/session.py#L42</code></a> — <code>MAX_OUTPUT_CHARS = 12_000</code>, cut in the worker with the full text left in the cell file (<code>clip</code>, L209-L210); the worker caps images at 4 per cell (<code>MAX_IMAGES_PER_CELL</code>, worker.py L61).&#160;<a class="footnote-backref" href="#fnref:19">&#8617;</a></p>
+</li>
+<li id="fn:20">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/worker.py#L671-L682"><code>browser_use/repl/worker.py#L671-L682</code></a> — the worker's <code>checkpoint()</code>: atomic write, secret-redacted, and with <code>partial=True</code> mirrored to <code>.browser-use/partial.json</code> as the run's fallback result.&#160;<a class="footnote-backref" href="#fnref:20">&#8617;</a></p>
+</li>
+<li id="fn:21">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/worker.py#L430-L470"><code>browser_use/repl/worker.py#L430-L470</code></a> — <code>_install</code> loads browser-harness into the worker and wraps its transport; the namespace assembly (<code>ns['cdp']</code> at L653, <code>ns['bu']</code> in ultrafast at L852) installs the helpers the prompt teaches.&#160;<a class="footnote-backref" href="#fnref:21">&#8617;</a></p>
+</li>
+<li id="fn:22">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/session.py#L509-L549"><code>browser_use/repl/session.py#L509-L549</code></a> — on cell timeout or worker exit the parent closes (kills) the worker and returns the clipped cell head with "Actions may already have happened; inspect before retrying."&#160;<a class="footnote-backref" href="#fnref:22">&#8617;</a></p>
+</li>
+<li id="fn:23">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/session.py#L78-L90"><code>browser_use/repl/session.py#L78-L90</code></a> — <code>worker_env</code> allowlists the worker's environment and drops credential-shaped variables; at L378 the parent sets <code>BH_REQUIRE_EXISTING_DAEMON=1</code> and <code>BU_CDP_WS=ws://127.0.0.1:9/browser-use-owns-the-browser</code> so cells cannot discover another browser.&#160;<a class="footnote-backref" href="#fnref:23">&#8617;</a><a class="footnote-backref" href="#fnref2:23" title="Jump back to footnote 23 in the text">&#8617;</a></p>
+</li>
+<li id="fn:24">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L159-L197"><code>browser_use/agent/loop.py#L159-L197</code></a> — in the <code>python</code> tool, a <code>browser_gone</code> cell result sets <code>Session.budget_hit = 'browser_gone'</code>, which forces the delivery-only turn on the next request.&#160;<a class="footnote-backref" href="#fnref:24">&#8617;</a></p>
+</li>
+<li id="fn:25">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/browser/browser.py#L48"><code>browser_use/browser/browser.py#L48</code></a> — <code>KINDS = ('cloud', 'chromium', 'chrome')</code>, with <code>cdp_url</code> attach handled as a fourth path in the same module.&#160;<a class="footnote-backref" href="#fnref:25">&#8617;</a></p>
+</li>
+<li id="fn:26">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/legacy.py#L94"><code>browser_use/legacy.py#L94</code></a> — the legacy import hook maps <code>browser_use.agent.judge</code> to "result.success, the agent's own verdict."; <code>JudgementResult</code>/<code>SimpleJudgeResult</code> map to the same at L173, as does <code>validate_output</code> at service.py L104.&#160;<a class="footnote-backref" href="#fnref:26">&#8617;</a></p>
+</li>
+<li id="fn:27">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L365-L372"><code>browser_use/agent/loop.py#L365-L372</code></a> — the <code>success</code> verdict field on both delivery tools: "true only when the result delivers what the task asked for, every value observed in this session… (never fill it from memory)".&#160;<a class="footnote-backref" href="#fnref:27">&#8617;</a></p>
+</li>
+<li id="fn:28">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L233-L271"><code>browser_use/agent/loop.py#L233-L271</code></a> — <code>check_delivery</code>: one-shot refusal of placeholder/empty deliveries and of deliveries naming files that do not exist in the workspace or its downloads folder.&#160;<a class="footnote-backref" href="#fnref:28">&#8617;</a></p>
+</li>
+<li id="fn:29">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L207-L230"><code>browser_use/agent/loop.py#L207-L230</code></a> — <code>check_split_delivery</code>: a delivery sharing its response with a later call is not taken, because the framework would end the run at the first output.&#160;<a class="footnote-backref" href="#fnref:29">&#8617;</a></p>
+</li>
+<li id="fn:30">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L340-L363"><code>browser_use/agent/loop.py#L340-L363</code></a> — <code>on_text</code> plus DELIVERY_REPAIR (L87-L91): a text ending or tool-call-as-text markup gets one delivery-repair turn quoting the undelivered reply, then text is accepted.&#160;<a class="footnote-backref" href="#fnref:30">&#8617;</a></p>
+</li>
+<li id="fn:31">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L678-L700"><code>browser_use/agent/loop.py#L678-L700</code></a> — <code>LazyCompaction</code>: server-side compaction requested only past the threshold (default 150k tokens, at most 65% of the window); every-request context management measured ~0.8 s slower per call.&#160;<a class="footnote-backref" href="#fnref:31">&#8617;</a></p>
+</li>
+<li id="fn:32">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L731-L790"><code>browser_use/agent/loop.py#L731-L790</code></a> — the client-side <code>Compaction</code> capability: triggers, the checkpoint construction in <code>_compact</code> (L935), and the overflow path (one forced compaction + retry per step); the CHECKPOINT text (L724-L730) carries the "fallible reference" warning and the verbatim user messages.&#160;<a class="footnote-backref" href="#fnref:32">&#8617;</a><a class="footnote-backref" href="#fnref2:32" title="Jump back to footnote 32 in the text">&#8617;</a></p>
+</li>
+<li id="fn:33">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/repl/session.py#L147-L206"><code>browser_use/repl/session.py#L147-L206</code></a> — <code>secret_forms</code> / <code>redact_forms</code>: the value and its escaped, case-folded, reversed, base64, hex and URL-encoded forms are all replaced with <code>&lt;secret:name&gt;</code>; the module docstring (L1-L13) states the not-a-sandbox trust model.&#160;<a class="footnote-backref" href="#fnref:33">&#8617;</a></p>
+</li>
+<li id="fn:34">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/tools.py#L1-L26"><code>browser_use/tools.py#L1-L26</code></a> — <code>Tools()</code>: plain functions as custom actions next to the REPL; <code>RESERVED = {'python', 'finish', 'finish_from_repl'}</code>.&#160;<a class="footnote-backref" href="#fnref:34">&#8617;</a></p>
+</li>
+<li id="fn:35">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/agent/loop.py#L478-L505"><code>browser_use/agent/loop.py#L478-L505</code></a> — <code>wrap_tool_execute</code> / <code>on_tool_execute_error</code>: custom tools are refused secret placeholders, their results are redacted parent-side, and their exceptions return as recoverable error results.&#160;<a class="footnote-backref" href="#fnref:35">&#8617;</a></p>
+</li>
+<li id="fn:36">
+<p><a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/cli.py"><code>browser_use/cli.py</code></a> and <a href="https://github.com/browser-use/browser-use/blob/070be98109c03f04a95f704533e8f6e9868d0525/browser_use/mcp/cli_mcp.py"><code>browser_use/mcp/cli_mcp.py</code></a> — the CLI and <code>--cli-mcp</code> server pipe Python to the same browser-harness REPL.&#160;<a class="footnote-backref" href="#fnref:36">&#8617;</a></p>
+</li>
+</ol>
+</section>
+</main>
+</body>
+</html>
