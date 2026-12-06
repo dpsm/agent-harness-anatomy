@@ -1,0 +1,257 @@
+{
+ "edges": [
+  {
+   "from": "hosts",
+   "label": "session/prompt over ACP",
+   "to": "acp"
+  },
+  {
+   "from": "acp",
+   "label": "turn job",
+   "to": "loop"
+  },
+  {
+   "from": "loop",
+   "label": "build the step request",
+   "to": "prompt"
+  },
+  {
+   "from": "prompt",
+   "label": "stable prefix + history + suffix",
+   "to": "gateway"
+  },
+  {
+   "from": "gateway",
+   "label": "Responses / Chat / Messages",
+   "to": "providers"
+  },
+  {
+   "from": "loop",
+   "label": "tool batch",
+   "to": "tools"
+  },
+  {
+   "from": "tools",
+   "label": "open/run/search",
+   "label_dx": -58,
+   "to": "toolbox"
+  },
+  {
+   "from": "toolbox",
+   "label": "selected schemas",
+   "to": "loop"
+  },
+  {
+   "from": "tools",
+   "label": "execution-time admission check",
+   "to": "gate"
+  },
+  {
+   "from": "gate",
+   "label": "verdict + permission feedback",
+   "to": "loop"
+  },
+  {
+   "from": "loop",
+   "label": "events + checkpoints",
+   "label_dy": 45,
+   "to": "store"
+  },
+  {
+   "from": "store",
+   "label": "resume, history, compaction",
+   "label_dx": 60,
+   "to": "loop"
+  },
+  {
+   "from": "toolbox",
+   "label": "budgeted menu in the prefix",
+   "to": "prompt"
+  }
+ ],
+ "nodes": [
+  {
+   "excerpt": "try acp_server.run(alloc, .{",
+   "grade": "verified",
+   "h": 96,
+   "id": "hosts",
+   "label": "Hosts: CLI, libfx, editors",
+   "links": [
+    {
+     "label": "wasm_core_main.zig:50-60",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/wasm_core_main.zig#L50-L60"
+    }
+   ],
+   "step": 1,
+   "sub": "src/main.zig, sdk/, wasm + napi mains",
+   "w": 300,
+   "x": 20,
+   "y": 60
+  },
+  {
+   "excerpt": "if (std.mem.eql(u8, method, \"session/new\")) return .session_new;",
+   "grade": "verified",
+   "h": 96,
+   "id": "acp",
+   "label": "ACP server core",
+   "links": [
+    {
+     "label": "server.zig:102-106",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/acp/server.zig#L102-L106"
+    }
+   ],
+   "step": 2,
+   "sub": "src/acp/server.zig",
+   "w": 300,
+   "x": 20,
+   "y": 190
+  },
+  {
+   "excerpt": "agent_steps_loop: while (agent_steps.allowsStep(config.agent_step_limit, step)) : (step += 1) {",
+   "grade": "verified",
+   "h": 96,
+   "id": "loop",
+   "label": "Agent loop (orchestrator)",
+   "links": [
+    {
+     "label": "orchestrator.zig:8229",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/agent/runtime/orchestrator.zig#L8229"
+    }
+   ],
+   "step": 3,
+   "sub": "src/core/agent/runtime/orchestrator.zig",
+   "w": 300,
+   "x": 20,
+   "y": 320
+  },
+  {
+   "excerpt": "The text below won a model A/B against the longer text it replaced, on six model families (tests/evals/tool-schema-ab.ts).",
+   "grade": "verified",
+   "h": 96,
+   "id": "tools",
+   "label": "14 built-in tools",
+   "links": [
+    {
+     "label": "tools.zig:36-40",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/builtins/tools.zig#L36-L40"
+    }
+   ],
+   "step": 4,
+   "sub": "src/builtins/tools.zig",
+   "w": 300,
+   "x": 20,
+   "y": 450
+  },
+  {
+   "excerpt": "Cleared: the review named no harm with quoted evidence.",
+   "grade": "verified",
+   "h": 96,
+   "id": "gate",
+   "label": "Permission gate + reviewer",
+   "links": [
+    {
+     "label": "auto_classifier.zig:16-40",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/permissions/auto_classifier.zig#L16-L40"
+    }
+   ],
+   "step": 5,
+   "sub": "src/core/permissions/auto_classifier.zig",
+   "w": 300,
+   "x": 20,
+   "y": 580
+  },
+  {
+   "excerpt": "- You are fx, a local coding CLI assistant with tool access.",
+   "grade": "verified",
+   "h": 96,
+   "id": "prompt",
+   "label": "Prompt assembly",
+   "links": [
+    {
+     "label": "system_prompt.md:1-8",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/builtins/system_prompt.md#L1-L8"
+    }
+   ],
+   "step": 6,
+   "sub": "src/builtins/system_prompt.md (6,361 bytes)",
+   "w": 300,
+   "x": 840,
+   "y": 60
+  },
+  {
+   "excerpt": "Skills, MCP servers, and tools you can use through the toolbox tool are listed below; they are not in your tool list.",
+   "grade": "verified",
+   "h": 96,
+   "id": "toolbox",
+   "label": "Toolbox: skills + MCP menu",
+   "links": [
+    {
+     "label": "toolbox.zig:462-466",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/tooling/toolbox.zig#L462-L466"
+    }
+   ],
+   "step": 9,
+   "sub": "src/core/tooling/toolbox.zig",
+   "w": 300,
+   "x": 430,
+   "y": 450
+  },
+  {
+   "excerpt": "const default_gateway_base_url = \"https://ai-gateway.vercel.sh\";",
+   "grade": "verified",
+   "h": 96,
+   "id": "gateway",
+   "label": "Gateway protocols (in-tree)",
+   "links": [
+    {
+     "label": "client.zig:249",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/gateway/client.zig#L249"
+    }
+   ],
+   "step": 7,
+   "sub": "src/gateway/client.zig",
+   "w": 300,
+   "x": 840,
+   "y": 190
+  },
+  {
+   "excerpt": "pub const default_model = \"spacexai/grok-4.7\";",
+   "grade": "verified",
+   "h": 96,
+   "id": "providers",
+   "label": "Providers",
+   "links": [
+    {
+     "label": "gateway.zig:44-46",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/builtins/gateway.zig#L44-L46"
+    }
+   ],
+   "step": 8,
+   "sub": "src/builtins/gateway.zig",
+   "w": 300,
+   "x": 840,
+   "y": 320
+  },
+  {
+   "excerpt": "pub const default_snapshot_every_bytes: u64 = 64 << 10;",
+   "grade": "verified",
+   "h": 96,
+   "id": "store",
+   "label": "Session store + compactor",
+   "links": [
+    {
+     "label": "session.zig:32",
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/session_manager/session.zig#L32"
+    }
+   ],
+   "step": 10,
+   "sub": "src/core/session_manager/, src/core/compactor/",
+   "w": 300,
+   "x": 430,
+   "y": 580
+  }
+ ],
+ "repo": "https://github.com/vercel-labs/fx",
+ "sha": "6196071b3c1b8bca22614164a5597e4a11c1b2e7",
+ "title": "fx 0.0.18 \u2014 one ACP core, a budgeted context, a model at the gate"
+}

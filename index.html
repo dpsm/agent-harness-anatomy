@@ -426,6 +426,16 @@
     </div>
   </div>
 
+  <div class="article" id="fx">
+    <h2>#30 &mdash; fx: the harness as a component, judged at the gate</h2>
+    <p>A coding-agent harness from Vercel Labs, written in Zig and built to be embedded: one ACP-speaking core runs under four hosts &mdash; the native CLI, the libfx Node addon, a WebAssembly browser build whose system prompt ships empty (the host owns it), and editors. Context is a byte budget, spent in the open: a 6,361-byte system prompt, tool descriptions capped at 1 KiB and A/B-tested on six model families, skills and MCP tools kept out of the tool list entirely behind a <code>toolbox</code> tool advertised by a text menu budgeted at 2% of the context window, and tool results capped at 64 KiB with the remainder stored by handle. The default step limit is 0 &mdash; unbounded &mdash; and the default permission mode is <code>auto</code>: a reviewer model judges each unsettled call before it runs, and a caution binds only if it names one of two harms and quotes evidence fx verifies against the source. Compaction keeps user messages and final replies word for word, has the model write lint-checked notes for everything between, and archives every turn under searchable M/T handles &mdash; while the codebase behind the 6.87 MiB binary runs to some 905,000 lines.</p>
+    <div class="links">
+      <a class="primary" href="fx/trace.html">Follow one task end to end</a>
+      <a href="diagrams/template.html?data=../fx/diagrams/fx.json">Interactive diagram</a>
+      <a href="fx/">Read the article</a>
+    </div>
+  </div>
+
   <div class="article">
     <h2>Field Notes &mdash; shorter pieces between teardowns</h2>
     <p>Not every system worth dissecting runs an agent loop. Field Notes are

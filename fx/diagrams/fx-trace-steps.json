@@ -1,0 +1,235 @@
+{
+ "example_input": "Find why the tests fail on main and fix it.",
+ "note": "Every module link pins the exact release this teardown is based on — vercel-labs/fx @ tag v0.0.18 (6196071).",
+ "repo": "https://github.com/vercel-labs/fx",
+ "sha": "6196071b3c1b8bca22614164a5597e4a11c1b2e7",
+ "steps": [
+  {
+   "code": "wasm_core_main.zig:50",
+   "modules": [
+    {
+     "file": "src/wasm_core_main.zig:50",
+     "label": "The WASM entry point boots acp_server.run(...) with JS-host providers — the same core the CLI and the Node addon boot",
+     "line": 50,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/wasm_core_main.zig#L50-L60"
+    },
+    {
+     "file": "src/acp/server.zig:102",
+     "label": "The ACP server dispatches session/new, session/load, session/prompt — the core's native interface is the protocol",
+     "line": 102,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/acp/server.zig#L102-L106"
+    }
+   ],
+   "narrative": "The user types the task into a terminal — but the terminal is only one of four hosts. The native CLI, the libfx Node addon, the WebAssembly browser build and any ACP-speaking editor all hand the prompt to the same in-tree ACP server, each through its own host adapter. The core receives a session/prompt call and creates a turn job; it cannot tell which shell delivered it, because everything a host must provide — model transport, secret store, clipboard, workspace, even the system prompt — sits behind that adapter boundary.",
+   "node": "acp",
+   "representation": "session/prompt { prompt: \"Find why the tests fail on main and fix it.\" }\n  host -> ACP core (native stdio / Node napi / WASM JS bridge)\n  -> a turn job for the orchestrator\nthe CLI is the reference host, not the product's boundary",
+   "step": 1,
+   "title": "The prompt enters over ACP"
+  },
+  {
+   "code": "system_prompt.md:1",
+   "modules": [
+    {
+     "file": "src/builtins/system_prompt.md:1",
+     "label": "The complete system prompt, 6,361 bytes at the pin: identity, workspace behaviour, source routing, interaction, safety, tools and verification",
+     "line": 1,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/builtins/system_prompt.md#L1-L8"
+    },
+    {
+     "file": "src/core/skills/skill_runtime.zig:3100",
+     "label": "SkillPromptBudget.resolve: the menu budget is 2% of the model's context window at four bytes per token, capped; 8,000 characters when the window is unknown",
+     "line": 3100,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/skills/skill_runtime.zig#L3100-L3108"
+    }
+   ],
+   "narrative": "The step's request is rebuilt from parts with different stability rules, and the front of it is engineered to never change: a 6,361-byte system prompt, the capped project instructions, and a <toolbox> text menu naming every skill and MCP server. What is not in the request is the point: no skill instructions, no MCP tool schemas, nothing whose cost is paid before the model asks for it. The menu's byte budget is derived from the model's context window — 2% of it by default — so the advertisement itself is a budgeted line item, and it stays byte-stable for the whole conversation so the provider's prompt cache can reuse the prefix.",
+   "node": "prompt",
+   "representation": "stable prefix (byte-identical for the whole conversation):\n  system prompt ............ 6,361 bytes\n  project instructions ..... capped 64 KiB/file, 128 KiB total\n  <toolbox> menu ........... names + one line each;\n                             budget = min(cap, 2% of the window), hard cap 32 KiB\n+ runtime-context overlay + history + this turn's suffix\nNOT in the request: any skill or MCP tool schema",
+   "step": 2,
+   "title": "The request goes out behind a menu, not schemas"
+  },
+  {
+   "code": "toolbox.zig:32",
+   "modules": [
+    {
+     "file": "src/core/tooling/toolbox.zig:32",
+     "label": "One toolbox tool (open/run/search) replaces capability_search, mcp_select_tool and skill; only install_skill sits behind it by default",
+     "line": 32,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/tooling/toolbox.zig#L32-L36"
+    },
+    {
+     "file": "src/core/agent/runtime/gateway_step.zig:442",
+     "label": "snapshotDynamicTools / recordSelectedDynamicTool: tools selected through the toolbox are recorded and snapshotted into later requests as dynamic function tools",
+     "line": 442,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/agent/runtime/gateway_step.zig#L442-L505"
+    }
+   ],
+   "narrative": "Say the fix will need a capability the fourteen direct tools do not cover. The model does not have its schema — it has a menu line. It searches the toolbox by description, opens the promising skill or MCP server, and only then does a real schema enter the conversation: a selected MCP tool's schema joins subsequent requests as a dynamic tool, recorded by the gateway step. Running the tool goes through exactly the same permission checks as a direct call, and the transcript presents it as the tool it ran — the indirection is invisible in the audit trail too.",
+   "node": "toolbox",
+   "representation": "toolbox(search: \"run the test suite\") -> names + descriptions, ≤20 matches\ntoolbox(open: <server>)               -> its tools with arguments (≤8 KiB)\nselected tool's schema -> dynamic tool on later requests\ntoolbox(run: ...) executes through the same permission gate as a direct call",
+   "step": 3,
+   "title": "The toolbox opens only what gets selected"
+  },
+  {
+   "code": "orchestrator.zig:8229",
+   "modules": [
+    {
+     "file": "src/core/agent/runtime/orchestrator.zig:8229",
+     "label": "agent_steps_loop: the labelled step loop in the 13,832-line orchestrator; the repeated-failure stop notices are defined at L262–266 of the same file",
+     "line": 8229,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/agent/runtime/orchestrator.zig#L8229"
+    },
+    {
+     "file": "src/core/config/agent_steps.zig:3",
+     "label": "default_max_agent_steps = 0, and allowsStep preserves zero as \"unbounded\" through resolution",
+     "line": 3,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/config/agent_steps.zig#L3-L25"
+    }
+   ],
+   "narrative": "The model replies with text and a batch of calls: grep_files for the failing test's name, read_file on the test, and shell to run it. The orchestrator's step loop takes the batch as one step. Note what does not bound this loop: the default step limit is 0, which the configuration defines as unbounded — a limit exists as a setting and as a per-host parameter, but out of the box fx does not count steps. What ends turns instead is the model finishing, the user cancelling, a provider overflow, or the repeated-failure circuit breakers the next steps rely on.",
+   "node": "loop",
+   "representation": "agent_steps_loop: while (agent_steps.allowsStep(limit, step))\n  limit = 0  ->  unbounded, by definition, not by oversight\nbatch: [ grep_files, read_file, shell ]\nstops instead: model finishes · user cancel · repeated-failure breakers\n               · provider overflow -> compaction + retry",
+   "step": 4,
+   "title": "The model answers with a batch"
+  },
+  {
+   "code": "parallel_execution.zig:21",
+   "modules": [
+    {
+     "file": "src/core/agent/runtime/parallel_execution.zig:21",
+     "label": "isReadOnlyCall and parallelReadOnlyPrefixLen: only the leading run of read/list calls in a batch is parallel-eligible",
+     "line": 21,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/agent/runtime/parallel_execution.zig#L21-L40"
+    },
+    {
+     "file": "src/builtins/tools.zig:33",
+     "label": "The fourteen ToolSpecs in one file, under the header recording that their descriptions won a model A/B on six model families",
+     "line": 33,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/builtins/tools.zig#L33-L40"
+    }
+   ],
+   "narrative": "Dispatch has one careful concession to parallelism. The batch's leading run of read-only calls — grep_files and read_file here, whose activity kind is read or list — executes concurrently. The shell call, the first one that can change anything, ends the parallel run and waits its turn; everything after it serializes. However the parallel calls finish, their results are appended to the turn's suffix in call order, so the conversation the model sees next is deterministic even when the execution was not.",
+   "node": "tools",
+   "representation": "batch [ grep_files, read_file | shell ]\n         ^^^^^^^^^^^^^^^^^^^^   ^^^^^\n         read-only prefix:      waits — the first write\n         runs concurrently      ends the parallel run\nresults append to the suffix in call order, not completion order",
+   "step": 5,
+   "title": "The read-only prefix runs in parallel"
+  },
+  {
+   "code": "auto_classifier.zig:16",
+   "modules": [
+    {
+     "file": "src/core/permissions/auto_classifier.zig:16",
+     "label": "The review contract: packet and rationale caps, the two caution categories, the evidence-quote verification, and the stated-reason clearing of unproven cautions",
+     "line": 16,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/permissions/auto_classifier.zig#L16-L40"
+    },
+    {
+     "file": "src/builtins/modes.zig:11",
+     "label": "default_mode_id = \"auto\" — \"Check actions with an automatic safety review instead of asking\"; the three modes are auto, ask, full-access",
+     "line": 11,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/builtins/modes.zig#L11-L19"
+    }
+   ],
+   "narrative": "Before the shell call runs, it passes the permission gate — at execution time, against its resolved target. The read calls cleared on rules and session grants; the shell command did not, and the default mode is auto, so there is no human prompt: fx assembles a review packet of at most 16 KiB — the action and its context — and sends it to a separate reviewer model. The reviewer must answer through a permission_decision tool call, and its caution is honoured only if it names one of exactly two harms and quotes evidence fx then verifies against the source text. This caution names neither, so it is cleared, with the reason stated in the transcript.",
+   "node": "gate",
+   "representation": "review packet (≤16 KiB): the command + its context\nreviewer -> permission_decision {\n  risk: low|medium|high|critical,  decision: clear | caution,\n  rationale: ≤240 bytes }\na caution binds ONLY with harm ∈ {prompt_injection, system_harm}\n  + a quote fx verifies against the source (≥4-byte match;\n    long quotes need a 40-byte run)\n-> \"Cleared: the review named no harm with quoted evidence\"",
+   "step": 6,
+   "title": "The shell call is judged at the gate"
+  },
+  {
+   "code": "tool_result_limits.zig:8",
+   "modules": [
+    {
+     "file": "src/core/tooling/tool_result_limits.zig:8",
+     "label": "default_max_tool_result_bytes = 64 * 1024 — the model-facing cap on tool output",
+     "line": 8,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/tooling/tool_result_limits.zig#L8"
+    },
+    {
+     "file": "src/core/session/result_store.zig:237",
+     "label": "storeLargeResult: oversized output is stored in the session and referenced by handle; read_tool_result reads pages and searches by handle",
+     "line": 237,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/session/result_store.zig#L237"
+    }
+   ],
+   "narrative": "The test run produces far more output than a request should carry. Past the 64 KiB model-facing cap, the full output is stored in the session store as a child record, and the model receives a preview plus a handle. The failure it needs is in there somewhere; instead of re-running the command and paying for the output twice, the model pages and searches the stored result with read_tool_result. The cap is the same instinct as the toolbox menu, applied to results: context is a budget, and bulk is stored, not shown.",
+   "node": "tools",
+   "representation": "shell output: 212 KiB\n  -> stored in the session store as a child record\nmodel receives: preview + handle   (model-facing cap: 64 KiB)\nread_tool_result(handle) pages or searches the rest — no re-run",
+   "step": 7,
+   "title": "A big result comes back as a handle"
+  },
+  {
+   "code": "tool_batch.zig:567",
+   "modules": [
+    {
+     "file": "src/core/agent/runtime/tool_batch.zig:567",
+     "label": "appendReviewContinuationSuffix: after a step that wrote files, asks the model to look over its changes — when review_enabled and the step had writes",
+     "line": 567,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/agent/runtime/tool_batch.zig#L567-L582"
+    },
+    {
+     "file": "src/builtins/tools.zig:124",
+     "label": "The fourteen ToolSpecs follow in the same file (L124–L648) — edit_file among them: exact-match, exactly-once replacement",
+     "line": 124,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/builtins/tools.zig#L124-L648"
+    }
+   ],
+   "narrative": "With the failing assertion found, the model calls edit_file: an exact-match replacement that must appear exactly once, whitespace included. This step wrote a file, which is precisely the trigger for the runtime's second verification mechanism — a continuation that would append \"Review the changes you just made…\" in the user's voice and have the acting model re-read its edits. It does not fire: the shipped application hardcodes review_enabled = false, and no other composition site enables it. Verification in fx happened at the gate, before the call; nothing re-checks the outcome.",
+   "node": "tools",
+   "representation": "edit_file: exact-match replacement, exactly once\nthe step wrote a file -> the runtime COULD append:\n  \"Review the changes you just made. Re-read any modified files…\"\nbut the app composition sets .review_enabled = false\nthe gate judged the call; nobody judges the result",
+   "step": 8,
+   "title": "The fix is written; the self-review stays off"
+  },
+  {
+   "code": "compactor.zig:1",
+   "modules": [
+    {
+     "file": "src/core/compactor/compactor.zig:1",
+     "label": "The compactor's module map: one compact path for manual, automatic and overflow-recovery compaction; lint checks every note against the saved turns and tool calls",
+     "line": 1,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/compactor/compactor.zig#L1-L20"
+    },
+    {
+     "file": "src/core/compactor/summarize.zig:1",
+     "label": "The summarize contract: user messages and final replies word for word; M/T handles for every turn and call; previous compactions archived whole as L1, L2, …",
+     "line": 1,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/compactor/summarize.zig#L1-L25"
+    },
+    {
+     "file": "src/core/compactor/settings.zig:1",
+     "label": "auto_compact_percent: default 80, accepted range 10–80",
+     "line": 1,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/compactor/settings.zig#L1-L13"
+    }
+   ],
+   "narrative": "The investigation has filled the window: at 80% of usable input, the one compactor — the same path serves /compact, auto-compaction and overflow recovery — rewrites the conversation. The newest turns stay verbatim. For the rest, the rule is the most careful in this codebase: user messages and final replies are kept word for word, and the conversation's own model, at its lowest reasoning effort, writes notes only for the in-between. Every turn is archived as an M record and every tool call as a T record; a lint pass then checks the notes' citations against those records and marks what it cannot confirm, rather than letting it pass silently.",
+   "node": "store",
+   "representation": "trigger: 80% of usable input\nkept word for word: user messages + final replies\neverything between -> model notes (lowest reasoning effort)\n  turn archived as M7 · tool call + result as T19\n  lint checks each note's citations against the M/T records\nprevious ledger archived whole as L1; in-force rules carry verbatim\nthe archives stay searchable via read_tool_result",
+   "step": 9,
+   "title": "Compaction rewrites the middle, keeps the words"
+  },
+  {
+   "code": "cache_warmer.zig:1",
+   "modules": [
+    {
+     "file": "src/core/agent/runtime/cache_warmer.zig:1",
+     "label": "\"Keeps one conversation's Claude prompt cache entry alive… The agent loop arms it after each completed request and disarms it before each send.\"",
+     "line": 1,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/agent/runtime/cache_warmer.zig#L1-L9"
+    },
+    {
+     "file": "src/core/recovery/recovery.zig:1",
+     "label": "The recovery module's contract: only succeeded or user_cancel finishes a request; every failure waits — modelled in TLA+ (NeverGivesUp, Heals, FilterBounded, SignInPoll)",
+     "line": 1,
+     "url": "https://github.com/vercel-labs/fx/blob/6196071b3c1b8bca22614164a5597e4a11c1b2e7/src/core/recovery/recovery.zig#L1-L22"
+    }
+   ],
+   "narrative": "The model answers in text — the tests pass — and the turn is finalized: appended to the session's append-only log, with the cache warmer armed on the request that just completed, ready to spend one-token pings to keep the prefix's cache entry alive. Had the process died mid-request instead, the ending would look different but not worse: the interrupted turn is persisted with its partial text and in-flight call, the FXCP checkpoint lets the request resume at the next launch, and the recovery state machine underneath guarantees that only success or an explicit user cancel ever finishes a request. Every failure waits.",
+   "node": "store",
+   "representation": "final text -> turn appended to ~/.fx/sessions/v2/<id>/log.jsonl\ncache warmer armed on the completed request (one-token pings)\nhad the process died mid-request instead:\n  FXCP checkpoint + recovery machine -> resume at next launch\n  only `succeeded` or `user_cancel` ever finishes a request",
+   "step": 10,
+   "title": "The turn finalizes into the session log"
+  }
+ ],
+ "title": "One task, end to end — fx"
+}
