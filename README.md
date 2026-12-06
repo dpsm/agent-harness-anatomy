@@ -44,7 +44,7 @@ By **David P. S. Marques** — [LinkedIn](https://ca.linkedin.com/in/dpsmarques)
 | 26 | Strands harness (harness-python/v0.3.2) | [strands/article.md](strands/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/strands-harness-the-agent-one-call) |
 | 27 | mini-SWE-agent (v2.4.6) | [mini-swe-agent/article.md](mini-swe-agent/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/mini-swe-agent-what-remains-when) |
 | 28 | TalkAct (7d70007) | [talkact/article.md](talkact/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/talkact-two-timescales-one-bridge) |
-| 29 | Browser Use (v1.0.0 @ 070be98) | [browser-use/article.md](browser-use/article.md) | forthcoming |
+| 29 | Browser Use (v1.0.0 @ 070be98) | [browser-use/article.md](browser-use/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/browser-use-one-tool-a-persistent) |
 
 ## Embedded Harness Anatomy
 
