@@ -3,7 +3,7 @@
 # Agent Harness Anatomy
 
 Rigorous, source-grounded architecture teardowns of AI agent harnesses —
-29 teardowns and counting, from pi and aider to TalkAct and Browser Use.
+30 teardowns and counting, from pi and aider to Browser Use and fx.
 Every behavioral claim is pinned to verifiable source code; no product-review prose.
 
 Companion repo to the Substack series.
@@ -45,6 +45,7 @@ By **David P. S. Marques** — [LinkedIn](https://ca.linkedin.com/in/dpsmarques)
 | 27 | mini-SWE-agent (v2.4.6) | [mini-swe-agent/article.md](mini-swe-agent/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/mini-swe-agent-what-remains-when) |
 | 28 | TalkAct (7d70007) | [talkact/article.md](talkact/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/talkact-two-timescales-one-bridge) |
 | 29 | Browser Use (v1.0.0 @ 070be98) | [browser-use/article.md](browser-use/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/browser-use-one-tool-a-persistent) |
+| 30 | fx (v0.0.18 @ 6196071) | [fx/article.md](fx/article.md) | forthcoming |
 
 ## Embedded Harness Anatomy
 

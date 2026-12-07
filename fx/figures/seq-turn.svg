@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 863" width="1600" font-family="system-ui, -apple-system, sans-serif">
+<defs><marker id="arrc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#d08c4e"/></marker><marker id="arrr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#8a7a66"/></marker></defs>
+<rect x="0" y="0" width="1600" height="863" fill="#f7f2e9"/>
+<text x="67.01570680628272" y="44" font-size="26" font-weight="700" fill="#000000">One turn through the loop — and through the gate</text>
+<text x="67.01570680628272" y="74" font-size="15" fill="#000000">Steps repeat until the model stops; every unsettled call is judged before it runs</text>
+<line x1="172" y1="110" x2="172" y2="813" stroke="#3a2f26" stroke-width="2" stroke-dasharray="8 6"/>
+<rect x="84" y="82" width="176" height="56" rx="10" fill="#ffffff" stroke="#3a2f26" stroke-width="1.5"/>
+<text x="172" y="116" text-anchor="middle" font-size="16" font-weight="600" fill="#000000">User</text>
+<line x1="381" y1="110" x2="381" y2="813" stroke="#3a2f26" stroke-width="2" stroke-dasharray="8 6"/>
+<rect x="293" y="82" width="176" height="56" rx="10" fill="#ffffff" stroke="#3a2f26" stroke-width="1.5"/>
+<text x="381" y="116" text-anchor="middle" font-size="16" font-weight="600" fill="#000000">Host (CLI / libfx)</text>
+<line x1="591" y1="110" x2="591" y2="813" stroke="#3a2f26" stroke-width="2" stroke-dasharray="8 6"/>
+<rect x="503" y="82" width="176" height="56" rx="10" fill="#ffffff" stroke="#3a2f26" stroke-width="1.5"/>
+<text x="591" y="116" text-anchor="middle" font-size="16" font-weight="600" fill="#000000">ACP core</text>
+<line x1="800" y1="110" x2="800" y2="813" stroke="#3a2f26" stroke-width="2" stroke-dasharray="8 6"/>
+<rect x="712" y="82" width="176" height="56" rx="10" fill="#ffffff" stroke="#3a2f26" stroke-width="1.5"/>
+<text x="800" y="116" text-anchor="middle" font-size="16" font-weight="600" fill="#000000">Orchestrator</text>
+<line x1="1009" y1="110" x2="1009" y2="813" stroke="#3a2f26" stroke-width="2" stroke-dasharray="8 6"/>
+<rect x="921" y="82" width="176" height="56" rx="10" fill="#ffffff" stroke="#3a2f26" stroke-width="1.5"/>
+<text x="1009" y="116" text-anchor="middle" font-size="16" font-weight="600" fill="#000000">Provider</text>
+<line x1="1219" y1="110" x2="1219" y2="813" stroke="#3a2f26" stroke-width="2" stroke-dasharray="8 6"/>
+<rect x="1131" y="82" width="176" height="56" rx="10" fill="#ffffff" stroke="#3a2f26" stroke-width="1.5"/>
+<text x="1219" y="116" text-anchor="middle" font-size="16" font-weight="600" fill="#000000">Reviewer model</text>
+<line x1="1428" y1="110" x2="1428" y2="813" stroke="#3a2f26" stroke-width="2" stroke-dasharray="8 6"/>
+<rect x="1340" y="82" width="176" height="56" rx="10" fill="#ffffff" stroke="#3a2f26" stroke-width="1.5"/>
+<text x="1428" y="116" text-anchor="middle" font-size="16" font-weight="600" fill="#000000">Tools</text>
+<line x1="172" y1="141" x2="371" y2="141" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="198" cy="127" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="198" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">1</text>
+<text x="216" y="132" font-size="14" fill="#000000">prompt</text>
+<line x1="381" y1="186" x2="581" y2="186" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="408" cy="172" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="408" y="177" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">2</text>
+<text x="426" y="177" font-size="14" fill="#000000">session/prompt</text>
+<line x1="591" y1="231" x2="790" y2="231" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="617" cy="217" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="617" y="222" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">3</text>
+<text x="635" y="222" font-size="14" fill="#000000">turn job</text>
+<line x1="800" y1="276" x2="999" y2="276" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="827" cy="262" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="827" y="267" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">4</text>
+<text x="845" y="267" font-size="14" fill="#000000">streamed request: stable prefix + history + suffix</text>
+<line x1="1009" y1="322" x2="810" y2="322" stroke="#8a7a66" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrr)"/>
+<circle cx="827" cy="308" r="11" fill="#ffffff" stroke="#8a7a66" stroke-width="1.5"/>
+<text x="827" y="313" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">5</text>
+<text x="845" y="313" font-size="14" fill="#000000">text + tool calls (grep_files, read_file, shell)</text>
+<line x1="800" y1="367" x2="1418" y2="367" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="1036" cy="353" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="1036" y="358" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">6</text>
+<text x="1054" y="358" font-size="14" fill="#000000">read-only prefix runs in parallel</text>
+<line x1="1428" y1="412" x2="810" y2="412" stroke="#8a7a66" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrr)"/>
+<circle cx="1036" cy="398" r="11" fill="#ffffff" stroke="#8a7a66" stroke-width="1.5"/>
+<text x="1036" y="403" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">7</text>
+<text x="1054" y="403" font-size="14" fill="#000000">results appended in call order</text>
+<line x1="800" y1="457" x2="1209" y2="457" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="931" cy="443" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="931" y="448" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">8</text>
+<text x="949" y="448" font-size="14" fill="#000000">permission packet for the shell call (auto mode)</text>
+<line x1="1219" y1="503" x2="810" y2="503" stroke="#8a7a66" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrr)"/>
+<circle cx="931" cy="489" r="11" fill="#ffffff" stroke="#8a7a66" stroke-width="1.5"/>
+<text x="931" y="494" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">9</text>
+<text x="949" y="494" font-size="14" fill="#000000">permission_decision: clear</text>
+<line x1="800" y1="548" x2="1418" y2="548" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="1036" cy="534" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="1036" y="539" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">10</text>
+<text x="1054" y="539" font-size="14" fill="#000000">shell run</text>
+<line x1="1428" y1="593" x2="810" y2="593" stroke="#8a7a66" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrr)"/>
+<circle cx="1036" cy="579" r="11" fill="#ffffff" stroke="#8a7a66" stroke-width="1.5"/>
+<text x="1036" y="584" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">11</text>
+<text x="1054" y="584" font-size="14" fill="#000000">output (stored by handle past 64 KiB)</text>
+<rect x="84" y="618" width="804" height="44" rx="8" fill="#d08c4e" fill-opacity="0.13" stroke="#d08c4e" stroke-width="1"/>
+<text x="486" y="645" text-anchor="middle" font-size="14" fill="#000000">step boundary: steering joins, notes drain, cancel is checked</text>
+<line x1="800" y1="692" x2="999" y2="692" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="827" cy="678" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="827" y="683" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">12</text>
+<text x="845" y="683" font-size="14" fill="#000000">next step request</text>
+<line x1="1009" y1="737" x2="810" y2="737" stroke="#8a7a66" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrr)"/>
+<circle cx="827" cy="723" r="11" fill="#ffffff" stroke="#8a7a66" stroke-width="1.5"/>
+<text x="827" y="728" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">13</text>
+<text x="845" y="728" font-size="14" fill="#000000">final text</text>
+<line x1="800" y1="782" x2="391" y2="782" stroke="#d08c4e" stroke-width="2" marker-end="url(#arrc)"/>
+<circle cx="513" cy="768" r="11" fill="#ffffff" stroke="#d08c4e" stroke-width="1.5"/>
+<text x="513" y="773" text-anchor="middle" font-size="12" font-weight="700" fill="#000000">14</text>
+<text x="531" y="773" font-size="14" fill="#000000">turn persisted to the session log; cache warmer armed</text>
+</svg>
