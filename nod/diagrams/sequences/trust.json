@@ -1,0 +1,23 @@
+{"title":"One consequential action, judged against the owner's words",
+ "subtitle":"The checker never sees app or web results; an allow must cite a real owner entry",
+ "participants":["Owner","pi loop (model)","Nod server","Trust checker","Apps / browser"],
+ "messages":[
+  {"from":0,"to":2,"label":"\"cancel my trial before it renews\""},
+  {"from":2,"to":1,"label":"turn job + memory index + recall packet"},
+  {"from":1,"to":4,"label":"read subscription mail, open vendor site (unchecked reads)"},
+  {"dashed":true,"from":4,"to":1,"label":"results wrapped as untrusted data"},
+  {"from":1,"to":2,"label":"click \"Cancel subscription\" (committing step)"},
+  {"from":2,"to":3,"label":"owner words (<=20 msgs, rules) + action + args"},
+  {"note":"evidence","span":[2,3],"text":"no app/web content in the checker input"},
+  {"dashed":true,"from":3,"to":2,"label":"run: true, source: message:N"},
+  {"from":2,"to":2,"label":"validate citation; args/rules unchanged?"},
+  {"from":2,"to":4,"label":"execute the click once"},
+  {"dashed":true,"from":4,"to":1,"label":"result (secrets scrubbed)"},
+  {"from":1,"to":2,"label":"accept retention discount (not covered)"},
+  {"from":2,"to":3,"label":"owner words + action + args"},
+  {"dashed":true,"from":3,"to":2,"label":"no covering source"},
+  {"from":2,"to":0,"label":"approval hold: exact snapshot persisted, question asked"},
+  {"dashed":true,"from":0,"to":2,"label":"yes (classified at 0.99)"},
+  {"from":2,"to":4,"label":"trusted worker executes snapshot once"},
+  {"from":2,"to":0,"label":"ledger: basis recorded (\"You approved it\")"}
+ ]}
