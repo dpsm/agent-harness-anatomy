@@ -1,0 +1,18 @@
+{"title":"Memory write: the acting model cannot author a note",
+ "subtitle":"A separate memory model writes from server-selected owner messages, with citation validation",
+ "participants":["Owner","pi loop (model)","Nod server","Memory model","Postgres"],
+ "messages":[
+  {"from":0,"to":2,"label":"\"Anna handles invoices now, remember that\""},
+  {"from":2,"to":1,"label":"turn job"},
+  {"from":1,"to":2,"label":"memory_learn {messages?} - ids only, never text"},
+  {"from":2,"to":4,"label":"query owner messages (role=user, <=4000 chars)"},
+  {"dashed":true,"from":4,"to":2,"label":"current + last 10 owner messages"},
+  {"note":"filter","span":[2,4],"text":"approval answers, task-card titles, secret-bearing messages excluded"},
+  {"from":2,"to":3,"label":"messages renumbered m:1..n + note index"},
+  {"dashed":true,"from":3,"to":2,"label":"ops citing ordinals, with quote"},
+  {"from":2,"to":2,"label":"applyOps: citation? quote? secret? sensitive?"},
+  {"from":2,"to":4,"label":"CAS write: one JSON document (<=256 KiB)"},
+  {"dashed":true,"from":2,"to":1,"label":"{saved: [{path, text}], archived: [...]}"},
+  {"note":"hourly","span":[2,3],"text":"reflect (minute 7 UTC): inferred notes, verbatim quote required, never touches stated"},
+  {"from":2,"to":1,"label":"next turn: full index + recall packet (untrusted block)"}
+ ]}
