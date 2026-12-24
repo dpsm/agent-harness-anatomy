@@ -493,6 +493,14 @@
     </div>
   </div>
 
+  <div class="article" id="agent-autoloop">
+    <h2>Field Notes &mdash; agent-autoloop: the agent exits, the session stays</h2>
+    <p>An orchestration kernel, not a harness: it runs no loop, owns no tools and keeps no session of its own. An agent that needs a human decision ends its round with a fenced JSON receipt in its final message &mdash; ask, notice, resolve, later &mdash; and exits; the kernel validates the receipt&rsquo;s shape, puts the question on a card, and when the answer lands it resumes the agent&rsquo;s original session, so waiting costs nothing and continuity is borrowed from the harness underneath. The kernel judges shape, never content: fields allowlisted, hops counted, everything recorded in an append-only log &mdash; and the limits of that restraint, an unenforced ask-first list and an unbounded timer loop, are named in the note.</p>
+    <div class="links">
+      <a class="primary" href="agent-autoloop/field-notes.html">Read the note</a>
+    </div>
+  </div>
+
   <div class="article">
     <h2>Embedded Harness Anatomy &mdash; the milliwatts season</h2>
     <p>A companion series: top-down dissections of agent harnesses that run on

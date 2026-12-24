@@ -72,6 +72,7 @@ memory stacks, routers, judges — read with the same source-grounded method.
 | vLLM Semantic Router | [vllm-semantic-router/field-notes.md](vllm-semantic-router/field-notes.md) | forthcoming |
 | Self-Improvement Memory | [sim-memory/field-notes.md](sim-memory/field-notes.md) | forthcoming |
 | µLM (Micro Language Models) | [ulm/field-notes.md](ulm/field-notes.md) + companion teardown [ulm/article.md](ulm/article.md) | forthcoming |
+| agent-autoloop | [agent-autoloop/field-notes.md](agent-autoloop/field-notes.md) | forthcoming |
 
 ## What's here
 
