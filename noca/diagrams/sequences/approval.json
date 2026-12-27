@@ -1,0 +1,93 @@
+{
+ "messages": [
+  {
+   "from": 0,
+   "label": "state-changing call proposed (exact args)",
+   "to": 1
+  },
+  {
+   "from": 1,
+   "label": "needs_approval? browser/unknown/MCP = yes",
+   "to": 1
+  },
+  {
+   "from": 1,
+   "label": "persist awaiting_input (no timeout)",
+   "to": 3
+  },
+  {
+   "from": 1,
+   "label": "pending request: exact batch to decide",
+   "to": 2
+  },
+  {
+   "dashed": true,
+   "from": 2,
+   "label": "task respond --decision approve|deny",
+   "to": 1
+  },
+  {
+   "from": 1,
+   "label": "resume only if args/step/profile match",
+   "to": 0
+  },
+  {
+   "from": 0,
+   "label": "execute once; record the observation",
+   "to": 0
+  },
+  {
+   "note": "batch",
+   "span": [
+    0,
+    3
+   ],
+   "text": "batch-atomic: one decision for the whole batch, no per-call selective approval"
+  },
+  {
+   "from": 0,
+   "label": "host-placed MCP tools/call via relay",
+   "to": 4
+  },
+  {
+   "from": 4,
+   "label": "ledger claim: bind args/schema/protocol",
+   "to": 4
+  },
+  {
+   "from": 4,
+   "label": "dispatch at most once (tools/call only)",
+   "to": 5
+  },
+  {
+   "dashed": true,
+   "from": 5,
+   "label": "result, or unknown = never re-armed",
+   "to": 4
+  },
+  {
+   "dashed": true,
+   "from": 4,
+   "label": "result, recorded in the host ledger",
+   "to": 0
+  },
+  {
+   "note": "preapprove",
+   "span": [
+    2,
+    5
+   ],
+   "text": "even --approve-tools creates a per-call ledger record; approvals expire after 4h"
+  }
+ ],
+ "participants": [
+  "Executor",
+  "Approval gate",
+  "Operator (host CLI)",
+  "SQLite store",
+  "MCP host + ledger",
+  "MCP server (host)"
+ ],
+ "subtitle": "Ordinary approvals park in the sandbox; host-placed MCP is bound in the host ledger",
+ "title": "Approvals: exact args, host decision, dispatch at most once"
+}

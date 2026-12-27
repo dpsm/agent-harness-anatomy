@@ -1,0 +1,108 @@
+{
+ "messages": [
+  {
+   "from": 0,
+   "label": "plan request (requirements r1..rn)",
+   "to": 1
+  },
+  {
+   "dashed": true,
+   "from": 1,
+   "label": "propose_plan: typed step DAG (or clarify)",
+   "to": 0
+  },
+  {
+   "from": 0,
+   "label": "save plan; requirements only grow on replan",
+   "to": 5
+  },
+  {
+   "from": 0,
+   "label": "ready steps: conflict-free parallel batch",
+   "to": 2
+  },
+  {
+   "from": 2,
+   "label": "HTTPS + bearer; state_id-bound actions",
+   "to": 3
+  },
+  {
+   "dashed": true,
+   "from": 3,
+   "label": "observations (screenshot, output, state)",
+   "to": 2
+  },
+  {
+   "dashed": true,
+   "from": 2,
+   "label": "step results + observation IDs",
+   "to": 0
+  },
+  {
+   "from": 0,
+   "label": "requirements + observations + <=8 images",
+   "to": 4
+  },
+  {
+   "dashed": true,
+   "from": 4,
+   "label": "satisfied|unmet|unknown + citations",
+   "to": 0
+  },
+  {
+   "from": 0,
+   "label": "gate: coverage? eligible? unresolved?",
+   "to": 0
+  },
+  {
+   "note": "gaps",
+   "span": [
+    0,
+    4
+   ],
+   "text": "citation-only gaps: assessor correction, at most 2 per plan generation"
+  },
+  {
+   "from": 0,
+   "label": "correction feedback + eligible evidence",
+   "to": 4
+  },
+  {
+   "dashed": true,
+   "from": 4,
+   "label": "corrected citations (or unmet/unknown)",
+   "to": 0
+  },
+  {
+   "note": "restore",
+   "span": [
+    0,
+    5
+   ],
+   "text": "still unsupported: restore dropped steps once, else pause (attended) / fail - no replan"
+  },
+  {
+   "from": 0,
+   "label": "save succeeded (only the orchestrator can)",
+   "to": 5
+  },
+  {
+   "note": "unmet",
+   "span": [
+    0,
+    2
+   ],
+   "text": "unmet requirements replan with the full assessment; uncertain actions are never replayed"
+  }
+ ],
+ "participants": [
+  "Orchestrator",
+  "Planner",
+  "Executors (3 profiles)",
+  "Target controllers",
+  "Assessor",
+  "SQLite store"
+ ],
+ "subtitle": "No model can mark the task done; the orchestrator checks citations deterministically",
+ "title": "Done means cited: planner, executors, assessor, gate"
+}

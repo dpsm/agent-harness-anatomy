@@ -1,0 +1,368 @@
+{
+ "edges": [
+  {
+   "from": "cli",
+   "label": "operator provisions secrets",
+   "to": "vault"
+  },
+  {
+   "from": "cli",
+   "label": "task start / respond",
+   "to": "orchestrator"
+  },
+  {
+   "from": "vault",
+   "label": "provider keys, host-side only",
+   "to": "router"
+  },
+  {
+   "from": "planner",
+   "label": "noca/planning",
+   "to": "router",
+   "label_dx": -58
+  },
+  {
+   "from": "executors",
+   "label": "noca/general",
+   "to": "router",
+   "label_dx": -58
+  },
+  {
+   "from": "orchestrator",
+   "label": "plan / assess request",
+   "to": "planner"
+  },
+  {
+   "from": "planner",
+   "label": "typed DAG; assessor citations",
+   "to": "orchestrator"
+  },
+  {
+   "from": "orchestrator",
+   "label": "ready steps, parallel batches",
+   "to": "executors"
+  },
+  {
+   "from": "executors",
+   "label": "approval pause; step results",
+   "to": "orchestrator"
+  },
+  {
+   "from": "executors",
+   "label": "observations + checkpoints",
+   "to": "store"
+  },
+  {
+   "from": "executors",
+   "label": "host-placed MCP via relay",
+   "to": "mcp_host"
+  },
+  {
+   "from": "executors",
+   "label": "transfer_artifact via relay",
+   "to": "transfer"
+  },
+  {
+   "from": "transfer",
+   "label": "host SSH/SFTP; VM creds stay host",
+   "to": "user_session"
+  },
+  {
+   "from": "executors",
+   "label": "HTTPS+bearer",
+   "to": "desktop",
+   "label_dx": -58
+  },
+  {
+   "from": "executors",
+   "label": "HTTPS+bearer",
+   "to": "browser",
+   "label_dx": -58
+  },
+  {
+   "from": "executors",
+   "label": "HTTPS+bearer, 13 cmds",
+   "to": "terminal"
+  },
+  {
+   "from": "terminal",
+   "label": "all 3 act as the target user",
+   "to": "user_session"
+  }
+ ],
+ "nodes": [
+  {
+   "excerpt": "task start <target> --task-id <id> [--query ...]; task respond ... [--decision approve|deny]. The host CLI is the only approver surface.",
+   "grade": "verified",
+   "h": 96,
+   "id": "cli",
+   "label": "A: Operator CLI",
+   "links": [
+    {
+     "label": "task.go:54-55",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/cmd/task.go#L54-L55"
+    },
+    {
+     "label": "task.go:184-185",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/cmd/task.go#L184-L185"
+    }
+   ],
+   "step": 1,
+   "sub": "cmd/task.go - host Go CLI",
+   "w": 300,
+   "x": 20,
+   "y": 60
+  },
+  {
+   "excerpt": "Secret Service / systemd-creds backends behind opaque ncu1: references; fail-closed, no plaintext fallback.",
+   "grade": "verified",
+   "h": 96,
+   "id": "vault",
+   "label": "A: Credential vault",
+   "links": [
+    {
+     "label": "store.go:37",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/credentials/store.go#L37"
+    },
+    {
+     "label": "store.go:63-66",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/credentials/store.go#L63-L66"
+    }
+   ],
+   "step": 2,
+   "sub": "internal/credentials - host only",
+   "w": 300,
+   "x": 20,
+   "y": 190
+  },
+  {
+   "excerpt": "Loopback alias proxy: resolves noca/general|planning|parser to a provider/model and injects the real Bearer / x-api-key host-side. No token minting, zero inbound auth.",
+   "grade": "verified",
+   "h": 96,
+   "id": "router",
+   "label": "A: Model router",
+   "links": [
+    {
+     "label": "proxy.go:462",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/router/proxy.go#L462"
+    },
+    {
+     "label": "proxy.go:514-526",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/router/proxy.go#L514-L526"
+    }
+   ],
+   "step": 3,
+   "sub": "internal/router - alias proxy",
+   "w": 300,
+   "x": 20,
+   "y": 320
+  },
+  {
+   "excerpt": "Host-placed MCP servers (credential-bearing ones always host). Encrypted ledger binds exact args/schema/protocol; atomic claim, dispatch-at-most-once, unknown never re-armed.",
+   "grade": "verified",
+   "h": 96,
+   "id": "mcp_host",
+   "label": "A: MCP host + ledger",
+   "links": [
+    {
+     "label": "dispatch.go:13-47",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/mcphost/dispatch.go#L13-L47"
+    },
+    {
+     "label": "registry.go:155-166",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/localmcp/registry.go#L155-L166"
+    }
+   ],
+   "step": 4,
+   "sub": "internal/mcphost + relay ledger",
+   "w": 300,
+   "x": 20,
+   "y": 450
+  },
+  {
+   "excerpt": "Host does SSH/SFTP with path/symlink checks and SHA-256 verification; VM SSH credentials never enter the sandbox.",
+   "grade": "verified",
+   "h": 96,
+   "id": "transfer",
+   "label": "A: Transfer relay",
+   "links": [
+    {
+     "label": "remote.go:61-64",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/vmtransfer/remote.go#L61-L64"
+    },
+    {
+     "label": "broker.go:247-258",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/vmtransfer/broker.go#L247-L258"
+    }
+   ],
+   "step": 5,
+   "sub": "internal/vmtransfer - host SSH",
+   "w": 300,
+   "x": 20,
+   "y": 580
+  },
+  {
+   "excerpt": "One model config, two roles: planner emits a typed step DAG (propose_plan or clarify only); assessor returns per-requirement satisfied|unmet|unknown with observation citations. Neither can declare success.",
+   "grade": "verified",
+   "h": 96,
+   "id": "planner",
+   "label": "B: Planner / assessor",
+   "links": [
+    {
+     "label": "planner.py:33-42",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L33-L42"
+    },
+    {
+     "label": "planner.py:93-111",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L93-L111"
+    }
+   ],
+   "step": 6,
+   "sub": "planner.py - no execution tools",
+   "w": 300,
+   "x": 430,
+   "y": 60
+  },
+  {
+   "excerpt": "Single while-True loop: controls, unresolved-outcome check, plan, conflict-free parallel batches, assess. Only it saves succeeded, after the deterministic citation gate passes.",
+   "grade": "verified",
+   "h": 96,
+   "id": "orchestrator",
+   "label": "B: Orchestrator",
+   "links": [
+    {
+     "label": "orchestrator.py:784-802",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L784-L802"
+    },
+    {
+     "label": "orchestrator.py:48-82",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L48-L82"
+    }
+   ],
+   "step": 7,
+   "sub": "orchestrator.py - deterministic",
+   "w": 300,
+   "x": 430,
+   "y": 190
+  },
+  {
+   "excerpt": "computer_use / browser_use / terminal_use, profile fixed per step. Sandbox config ships api_key=dummy plus model aliases; it does hold the controller bearer token.",
+   "grade": "verified",
+   "h": 96,
+   "id": "executors",
+   "label": "B: Executors (3 profiles)",
+   "links": [
+    {
+     "label": "profiles.py:199-210",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/profiles.py#L199-L210"
+    },
+    {
+     "label": "config.toml:6-14",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/sandboxpkg/assets/config.toml#L6-L14"
+    }
+   ],
+   "step": 8,
+   "sub": "profiles.py - dummy api_key",
+   "w": 300,
+   "x": 430,
+   "y": 320
+  },
+  {
+   "excerpt": "Enforced state machine (planning/running/awaiting_input/.../succeeded), atomic revision-checked checkpoints, model requests charged before sending.",
+   "grade": "verified",
+   "h": 96,
+   "id": "store",
+   "label": "B: SQLite task store",
+   "links": [
+    {
+     "label": "store.py:24-36",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/store.py#L24-L36"
+    }
+   ],
+   "step": 9,
+   "sub": "store.py - tasks/steps/events",
+   "w": 300,
+   "x": 430,
+   "y": 450
+  },
+  {
+   "excerpt": "State-bound Computer Interaction service: screenshot/accessibility snapshots carry a state_id; stale states are rejected controller-side.",
+   "grade": "verified",
+   "h": 96,
+   "id": "desktop",
+   "label": "C: Desktop controller",
+   "links": [
+    {
+     "label": "main.py:17-30",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/controllers/computer_controller/main.py#L17-L30"
+    },
+    {
+     "label": "interaction.py:210-236",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/interaction.py#L210-L236"
+    }
+   ],
+   "step": 10,
+   "sub": "computer_controller - state_id",
+   "w": 300,
+   "x": 840,
+   "y": 190
+  },
+  {
+   "excerpt": "Browser Use API on the target (one browser tool, 23 commands), behind bearer-token middleware.",
+   "grade": "verified",
+   "h": 96,
+   "id": "browser",
+   "label": "C: Browser controller",
+   "links": [
+    {
+     "label": "main.py:30-45",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/controllers/browser_controller/main.py#L30-L45"
+    }
+   ],
+   "step": 11,
+   "sub": "browser_controller - 23 cmds",
+   "w": 300,
+   "x": 840,
+   "y": 320
+  },
+  {
+   "excerpt": "Terminal Use API on the target (one terminal tool, 13 commands, plus file operations), behind bearer-token middleware.",
+   "grade": "verified",
+   "h": 96,
+   "id": "terminal",
+   "label": "C: Terminal controller",
+   "links": [
+    {
+     "label": "main.py:27-40",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/controllers/terminal_controller/main.py#L27-L40"
+    }
+   ],
+   "step": 12,
+   "sub": "terminal_controller - 13 cmds",
+   "w": 300,
+   "x": 840,
+   "y": 450
+  },
+  {
+   "excerpt": "Controllers act with the target user's full session authority; the bearer token is the only gate in front of that authority.",
+   "grade": "verified",
+   "h": 96,
+   "id": "user_session",
+   "label": "C: User session (target)",
+   "links": [
+    {
+     "label": "middleware.py:60-81",
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/controllers/http_auth/middleware.py#L60-L81"
+    }
+   ],
+   "step": 13,
+   "sub": "target user session + files",
+   "w": 300,
+   "x": 840,
+   "y": 580
+  }
+ ],
+ "repo": "https://github.com/NVIDIA/NOCA",
+ "sha": "0807956d52a0da2664259973ceb5d1e9122dd00f",
+ "title": "NOCA v0.0.2 - A host | B OpenShell sandbox | C target"
+}

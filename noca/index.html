@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    background: #161210; color: #ece1d3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.7; padding: 48px 24px; margin: 0;
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  a { color: #d08c4e; }
+  h1 { font-size: 1.9rem; letter-spacing: -0.02em; line-height: 1.25; margin-bottom: 16px; }
+  h2 { font-size: 1.4rem; margin: 40px 0 12px; padding-top: 8px; border-top: 1px solid #2c231b; }
+  h3 { font-size: 1.1rem; margin: 28px 0 8px; }
+  p, li { margin-bottom: 12px; }
+  blockquote {
+    border-left: 3px solid #d08c4e; padding: 4px 16px; margin: 20px 0;
+    color: #a89880; background: #1f1a15; border-radius: 0 8px 8px 0;
+  }
+  blockquote p { margin-bottom: 6px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em; background: #1f1a15; padding: 2px 6px; border-radius: 6px;
+  }
+  pre { background: #1f1a15; border: 1px solid #3a2f26; border-radius: 8px;
+        padding: 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  img { max-width: 100%; height: auto; border: 1px solid #3a2f26;
+        border-radius: 12px; margin: 20px 0; background: #1f1a15; }
+  table { border-collapse: collapse; width: 100%; margin: 20px 0; font-size: 0.92rem;
+          display: block; overflow-x: auto; }
+  th, td { border: 1px solid #3a2f26; padding: 10px 12px; text-align: left;
+           vertical-align: top; }
+  th { background: #1f1a15; }
+  ul, ol { padding-left: 24px; }
+  hr { border: none; border-top: 1px solid #2c231b; margin: 32px 0; }
+  .footnote { font-size: 0.88rem; color: #a89880; }
+  .footnote hr { margin: 40px 0 16px; }
+  sup a { text-decoration: none; }
+  .topnav { max-width: 760px; margin: 0 auto 32px; font-size: 0.9rem; }
+  .topnav a { color: #a89880; text-decoration: none; }
+  .topnav a:hover { color: #ece1d3; }
+  .diagram-cta {
+    display: block; text-align: center; margin: 28px 0; padding: 16px;
+    background: #1f1a15; border: 1px solid #3a2f26; border-radius: 12px;
+    color: #ece1d3; text-decoration: none; font-weight: 600;
+  }
+  .diagram-cta:hover { border-color: #d08c4e; }
+  .diagram-cta span { display: block; font-weight: 400; font-size: 0.88rem;
+                      color: #a89880; margin-top: 4px; }
+  .byline { color: #a89880; font-size: 0.95rem; margin: 4px 0 20px; } .byline a { color: #d08c4e; }
+</style>
+<title>Agent Harness Anatomy #33: NOCA — models propose, the runtime decides</title>
+<meta name="description" content="NVIDIA&#x27;s Open Computer Agent splits authority across three machines: a sandboxed Python agent proposes plans, actions and completion verdicts while holding only a dummy API key, the host router injects real provider credentials and holds the approval ledger, and target controllers act inside the user&#x27;s logged-in desktop, browser and terminal session. A task succeeds only when every requirement cites an eligible recorded observation and no action outcome is unresolved — verified in the native runtime, with the credential split a property of the managed deployment rather than a code invariant.">
+<meta name="author" content="David P. S. Marques">
+<meta property="og:title" content="Agent Harness Anatomy #33: NOCA — models propose, the runtime decides">
+<meta property="og:description" content="NVIDIA&#x27;s Open Computer Agent splits authority across three machines: a sandboxed Python agent proposes plans, actions and completion verdicts while holding only a dummy API key, the host router injects real provider credentials and holds the approval ledger, and target controllers act inside the user&#x27;s logged-in desktop, browser and terminal session. A task succeeds only when every requirement cites an eligible recorded observation and no action outcome is unresolved — verified in the native runtime, with the credential split a property of the managed deployment rather than a code invariant.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://dpsm.github.io/agent-harness-anatomy/noca/">
+</head>
+<body>
+<main>
+<nav class="topnav"><a href="../#noca">&larr; Agent Harness Anatomy</a></nav>
+<h1 id="agent-harness-anatomy-33-noca-models-propose-the-runtime-decides">Agent Harness Anatomy #33: NOCA — models propose, the runtime decides</h1>
+<p class="byline">by <a href="https://ca.linkedin.com/in/dpsmarques">David P. S. Marques</a></p>
+<blockquote>
+<p><strong>Series:</strong> Agent Harness Anatomy — top-down dissections of real agent harnesses, grounded in verifiable source code. Every behavioral claim below carries a footnote to a pinned GitHub permalink; the full evidence lives in the endnotes.</p>
+</blockquote>
+<h2 id="version-block">Version block</h2>
+<ul>
+<li><strong>Repo:</strong> <a href="https://github.com/NVIDIA/NOCA">NVIDIA/NOCA</a> — NVIDIA Open Computer Agent, a research toolkit for secure computer use: an agent that drives a desktop, a browser, and a terminal on a target machine.</li>
+<li><strong>Pinned:</strong> tag <code>v0.0.2</code>, commit <code>0807956d52a0da2664259973ceb5d1e9122dd00f</code> (2026-12-23). The repository is mid-migration from an internal home — the changelog has only an Unreleased section and breaking changes are queued — so everything below is a statement about this pin, not about whatever ships next.<sup id="fnref:1"><a class="footnote-ref" href="#fn:1">1</a></sup></li>
+<li><strong>Language:</strong> a Go CLI (453 files, roughly 124,000 lines: provisioning, model router, dashboard) and a Python agent (107 files, roughly 30,000 lines including tests; 11,192 source lines, 813 tests) built on Pydantic AI 2.54.0, plus roughly 58,000 lines of Python target-side controllers. This teardown covers the Python agent and the Go security core — router, credentials, MCP relay and broker, sandbox policy, roughly 14,000 lines. The terminal UI, VM provisioning, and dashboard are operator surface and are mentioned, not dissected; the controllers are treated as tool surface plus authentication.<sup id="fnref:2"><a class="footnote-ref" href="#fn:2">2</a></sup></li>
+<li><strong>License:</strong> Apache-2.0<sup id="fnref:3"><a class="footnote-ref" href="#fn:3">3</a></sup></li>
+<li><strong>Claim under test:</strong> NOCA's paper (arXiv:2612.29645) states the design in one sentence: models propose plans, actions, and completion assessments, and a deterministic runtime outside the model decides what takes effect — the agent runs in a sandbox, provider credentials stay on the host, the target is reached only through authenticated controllers, and a task completes only when every requirement cites an eligible recorded observation and no action has an unresolved outcome. The interesting question is which of those are code invariants and which are properties of one particular deployment. At this pin the proposal/authority split and the completion gate are real mechanisms in the native runtime. The credential split is real in the managed deployment and quietly absent in supported configurations beside it. Both halves of that sentence matter.</li>
+</ul>
+<p>Two framing notes. First, NOCA is the series' first full computer-use harness. Browser Use (#29) drives a browser; everything else so far writes code or runs errands through APIs. NOCA drives a separate machine's desktop, browser, and terminal session, and that changes where authority can live: Nod (#31) splits model from server, fx (#30) splits caller from judge, NOCA splits <em>machines</em>. Second, the benchmark numbers in the README are the authors' claims. Nothing in the tree reproduces them — the weekly OSWorld workflow uses a different model with private traces, and three of the five benchmarks have no in-tree harness at all — so this article grades the paper's claims against the code and treats the numbers as vendor claims throughout.<sup id="fnref:4"><a class="footnote-ref" href="#fn:4">4</a></sup></p>
+<p><img alt="NOCA architecture" src="figures/noca.svg" /></p>
+<p><a class="diagram-cta" href="../diagrams/template.html?data=../noca/diagrams/noca.json">Explore the interactive architecture diagram<span>13 nodes, 17 edges — pan, zoom, and follow every subsystem link</span></a></p>
+<h2 id="the-mental-model">The mental model</h2>
+<p>Hold three zones apart, because every mechanism in this codebase is about which zone may do what.</p>
+<p><strong>The sandbox proposes.</strong> The Python agent runs inside an OpenShell sandbox. It holds a dummy API key and route aliases (<code>noca/general</code>, <code>noca/planning</code>, <code>noca/parser</code>), one bearer token for the target controllers, a memory-only signing key for the MCP relay, and the task database. Planner, executors, and assessor are model calls that return typed proposals — a plan, a tool call, a verdict. None of them can mark a task done, approve its own action, or reach a provider directly in the managed deployment.<sup id="fnref:5"><a class="footnote-ref" href="#fn:5">5</a></sup><sup id="fnref:6"><a class="footnote-ref" href="#fn:6">6</a></sup></p>
+<p><strong>The host holds authority.</strong> The operator's machine runs the Go CLI: the credential vault, the model router that injects real provider keys into alias requests, the approval ledger for host-relayed MCP calls and file transfers, and the SSH credentials for moving files to the target. Provider keys, MCP OAuth tokens, and VM SSH keys never enter the sandbox in the managed flow — the sandbox config literally ships <code>api_key = "dummy"</code> and the router replaces it on the way out.<sup id="fnref2:5"><a class="footnote-ref" href="#fn:5">5</a></sup><sup id="fnref:7"><a class="footnote-ref" href="#fn:7">7</a></sup></p>
+<p><strong>The target holds the session.</strong> A VM or physical machine runs three HTTPS controllers — computer, browser, terminal — inside the target user's logged-in session, with that user's full authority. The sandbox reaches them directly over TLS with the bearer token. Sandbox isolation does not isolate effects performed by the controllers; the target <em>is</em> the blast radius, which is why so much of the design is about what may be proposed to it, and what must be proven afterwards.<sup id="fnref:8"><a class="footnote-ref" href="#fn:8">8</a></sup></p>
+<p>The honest seam, stated up front: several headline properties are deployment properties, not code invariants. The agent also runs standalone with its own API key. Approvals gate the agent's tool calls, not the sandbox's capabilities — model-written code in the sandbox shares a UID with the agent and can read the controller token and call the router directly. And the assessor's semantic judgment is one model call using the planner's own model configuration. The design is genuinely strong; the claims need their qualifiers, and the rest of this article supplies them.</p>
+<h2 id="the-core-loop">The core loop</h2>
+<p>The task loop is owned by a deterministic orchestrator of roughly 1,100 lines, not by any model. It is a single <code>while True</code>: apply pending controls, check for unresolved action outcomes, plan if needed, run ready steps in conflict-free parallel batches, replan on failure, assess when all steps complete. Task states — planning, running, pausing, paused, awaiting input, interrupted, succeeded, failed, stopped — are enforced by the SQLite store's transition table, not by the orchestrator's good behaviour; the store refuses <code>succeeded</code> without a final assessment payload and refuses terminal states while control requests are pending.<sup id="fnref:9"><a class="footnote-ref" href="#fn:9">9</a></sup><sup id="fnref:10"><a class="footnote-ref" href="#fn:10">10</a></sup></p>
+<p>The planner emits a typed directed acyclic graph: steps with ids, descriptions, one of three profiles, dependencies, and optional skill assignments. Graph validation is deterministic — unique ids, no self-dependency, acyclic — and the planner has no execution tools at all; its only outputs are <code>propose_plan</code> or <code>clarify</code>. Requirements start as the user's query verbatim. The planner may propose additional requirements, which merge in and can never be dropped by a later replan; user answers and replan messages append as requirements too. Nothing deterministic stops the planner <em>adding</em> a spurious requirement that then gates completion — prompt instructions are the only restraint — but nothing lets it remove one either, including its own earlier additions.<sup id="fnref:11"><a class="footnote-ref" href="#fn:11">11</a></sup><sup id="fnref:12"><a class="footnote-ref" href="#fn:12">12</a></sup></p>
+<p>Replacement plans are held to unusually strict rules. A step may be reused only if it completed with evidence, and the recorded description and profile are restored with the planner's version ignored. A failed step cannot be retried unchanged, even renamed. An all-reuse plan is rejected as unchanged. The old plan stays active until the replacement validates. These rules exist because replanning is where agent harnesses usually launder failure into a fresh start; here the record of what already happened constrains what may be proposed next.<sup id="fnref:13"><a class="footnote-ref" href="#fn:13">13</a></sup></p>
+<p>Scheduling is parallel with resource locks per profile: computer work locks desktop, terminal, and workspace, so it overlaps nothing; a browser step may overlap a terminal step. Default concurrency is four. Tool calls within one executor are forced sequential. Limits are generous but real: 400 attempted steps per task, 400 model predictions per step, and — the odd one out — <code>max_model_requests</code> defaults to uncapped, with no wall-clock or cost limit anywhere. Requests are charged in SQLite <em>before</em> sending, so a killed process cannot lose accounting, and on resume the stricter of saved and current limits applies: budget never resets.<sup id="fnref:14"><a class="footnote-ref" href="#fn:14">14</a></sup><sup id="fnref:15"><a class="footnote-ref" href="#fn:15">15</a></sup></p>
+<p>Roles are asymmetric in an instructive way. Planner and assessor share one model configuration — there is no assessor role in the config at all. Executors are configured per profile, vision separately, compaction reuses the executor's model. Transport is OpenAI-compatible only; other providers sit behind the router as capability hints. Pydantic AI is the turn engine — exactly four <code>Agent()</code> constructions (planner/assessor, executor, vision, compaction) providing the tool loop, typed outputs, deferred approvals, and hooks. The task loop, evidence gate, budgets, ledger, and recovery are NOCA's own. It is the same substrate as Browser Use 1.0 with the opposite verification philosophy: Browser Use deleted its post-run Judge; NOCA built completion around one.<sup id="fnref:16"><a class="footnote-ref" href="#fn:16">16</a></sup><sup id="fnref:17"><a class="footnote-ref" href="#fn:17">17</a></sup></p>
+<h2 id="one-task-traced">One task, traced</h2>
+<p>Take a generic computer-use task — "open the spreadsheet on the desktop, add last month's totals, and save it" — and follow it through the managed deployment.</p>
+<p>The operator submits the task from the host CLI. The sandbox agent claims the store's runner lock — acquiring it proves any prior owner is dead, and its active tasks are marked interrupted — seeds requirements with the query verbatim, and asks the planner for a plan. The planner's model call goes to the router under the <code>noca/planning</code> alias with the dummy key; the router resolves the alias, injects the real provider credential, and forwards. The planner returns a typed graph: perhaps a terminal step to locate the file, a computer step to open and edit it, a terminal step to verify the saved totals. The orchestrator validates the graph deterministically and activates it.<sup id="fnref3:5"><a class="footnote-ref" href="#fn:5">5</a></sup><sup id="fnref2:9"><a class="footnote-ref" href="#fn:9">9</a></sup><sup id="fnref2:11"><a class="footnote-ref" href="#fn:11">11</a></sup></p>
+<p>Ready steps run as executors, each bound to its profile's toolset. The computer executor observes first: <code>computer(action="screenshot")</code> returns an image plus a server-issued <code>state_id</code> and geometry. Its action batch must cite that <code>state_id</code>; grid coordinates are converted using the geometry remembered for that exact state, an unknown state is rejected with a demand for a fresh screenshot, and a stale state comes back from the controller as a definite pre-dispatch rejection rather than an uncertain outcome. The action is bound to the observation it was chosen from — a mechanism no earlier teardown has: Browser Use's element indices are convention, this is a checked reference.<sup id="fnref:18"><a class="footnote-ref" href="#fn:18">18</a></sup><sup id="fnref:19"><a class="footnote-ref" href="#fn:19">19</a></sup></p>
+<p>Before any state-changing call executes, the approval gate runs. Classification is a deterministic allowlist in trusted code, never model output: browser calls always need approval, known reads do not, everything unknown — including every MCP tool — does. The whole batch is validated first, so no sibling executes before the decision; one approve/deny covers the batch; the task parks in persisted <code>awaiting_input</code> with the exact pending calls recorded, no timeout, until the operator answers from the host CLI. On resume, the pending calls must match the approved snapshot exactly — arguments, step, profile, coordinate scale — or the approval authorizes nothing.<sup id="fnref:20"><a class="footnote-ref" href="#fn:20">20</a></sup><sup id="fnref:21"><a class="footnote-ref" href="#fn:21">21</a></sup></p>
+<p>Every tool result becomes a recorded observation: arguments redacted to validated enums, screenshots checked as PNGs, filed as artifacts, and returned to the model as images. When the executor believes its step is finished, <code>terminate(completed)</code> requires evidence ids from this step's own observations, excluding meta-tools. Even then the step completing does not finish the task. When all current-plan steps complete, the assessor — the planner's model, no tools — receives the requirements, the full observations of current-plan steps, and up to eight evidence screenshots, and returns per-requirement <code>satisfied</code>, <code>unmet</code>, or <code>unknown</code> with citations. The orchestrator then checks deterministically. Only if every requirement is satisfied, every citation eligible, and no outcome unresolved anywhere does it save <code>succeeded</code>. That gate is the subject of the next section.<sup id="fnref:22"><a class="footnote-ref" href="#fn:22">22</a></sup><sup id="fnref:23"><a class="footnote-ref" href="#fn:23">23</a></sup></p>
+<p><img alt="Assessor gate sequence" src="figures/seq-assessor.svg" /></p>
+<p><a class="diagram-cta" href="trace.html">Play the 10-step trace<span>follow one spreadsheet task across three machines — a typed plan proposed through the dummy-key router, graphical actions bound to the observed state, the save parked for host approval, and completion granted only when the assessor&#x27;s citations pass the deterministic gate</span></a></p>
+<h2 id="done-means-cited">Done means cited</h2>
+<p>The completion gate is the strongest single mechanism in the system, and it is worth stating precisely. Success requires all of: every current-plan step completed; no unresolved outcome anywhere in the task; exactly one assessor outcome per requirement; every outcome <code>satisfied</code>; every satisfied outcome citing at least one evidence reference; every cited observation <em>eligible</em> — from a current-plan step that completed cleanly, with no uncertain call, error, pending operation, or human request, from a non-excluded tool, with its artifact files still on disk; and no pending control requests at commit. The assessor proposes; this checklist decides.<sup id="fnref2:23"><a class="footnote-ref" href="#fn:23">23</a></sup><sup id="fnref:24"><a class="footnote-ref" href="#fn:24">24</a></sup></p>
+<p>Rejection paths are designed, not improvised. Citation-only gaps — a missing citation, an ineligible reference, incomplete coverage — earn the assessor at most two correction rounds per plan generation, with the eligible-evidence map supplied and the standard unchanged; the bound is checkpointed, so resuming does not renew it. If the only problem is evidence from steps a replan dropped, those steps are restored as reuse references once per task and assessment reruns without re-executing anything. Still invalid: an attended task pauses, an unattended one fails — deliberately no replan, because replanning would reset the correction bound and could replay completed actions. Unmet or unknown requirements are different: those replan, with the full assessment as the reason.<sup id="fnref:25"><a class="footnote-ref" href="#fn:25">25</a></sup></p>
+<p>Two qualifications keep the claim honest. First, eligibility is provenance, not relevance. Any observation from an eligible step counts — including a <code>wait</code> or a zoom, or one the step itself never cited. Whether the cited screenshot actually shows the totals saved is judged by the assessor model alone, and that model is the planner's model: the same configuration that proposed the plan grades its outcome. There is no independent judge and no deterministic semantic check. Second, "no unresolved outcome" has carve-outs: interruptions a human has reviewed, and clean interruptions abandoned by a replan, are exempt. Reviewed is not resolved — the effect was never determined; it was superseded by fresh verification. That is a defensible design, but it is weaker than the paper's phrasing.<sup id="fnref2:24"><a class="footnote-ref" href="#fn:24">24</a></sup><sup id="fnref:26"><a class="footnote-ref" href="#fn:26">26</a></sup></p>
+<p>Set against the series, this is a third point in the lifecycle where checking can live. fx judges the <em>call</em> before it runs, with a reviewer model. Nod checks the call against the owner's own words, with evidence the acting model cannot contaminate. NOCA judges the <em>outcome</em> against recorded observations, after the work, with citations a deterministic gate can verify structurally. Browser Use 1.0 removed its Judge because a model grading its own run added cost without reliability; NOCA's answer is to keep the judge and take away its authority — its verdict is a proposal the runtime checks. Whether same-model judgment plus structural citation is enough is exactly the kind of question the benchmark traces would answer, and those are not in the tree.</p>
+<h2 id="credentials-a-deployment-property-honestly-bounded">Credentials: a deployment property, honestly bounded</h2>
+<p>The managed credential architecture is clean. The sandbox config ships aliases and <code>api_key = "dummy"</code>; the host router — loopback-only, reachable from the sandbox as <code>host.openshell.internal:8090</code> — resolves alias to provider and model, injects the real credential as a Bearer token or <code>x-api-key</code> depending on protocol, and builds the upstream request fresh, so the dummy key dies at the router. There is no token minting: per-role differentiation is purely which alias the agent config names. Host secrets live in an OS-protected store — Secret Service or systemd-creds on Linux — behind opaque references, fail-closed with no plaintext fallback.<sup id="fnref4:5"><a class="footnote-ref" href="#fn:5">5</a></sup><sup id="fnref2:7"><a class="footnote-ref" href="#fn:7">7</a></sup><sup id="fnref:27"><a class="footnote-ref" href="#fn:27">27</a></sup></p>
+<p>The sandbox is not credential-free; it is provider-credential-free. It holds the controller bearer token in a 0600 tmpfs file, delivered over an exec channel with a five-second expiry, and a memory-only Ed25519 key for the MCP relay. The token shares a UID with the agent, and the terminal profile's <code>task_command</code> tool runs model-written code that may read any OS-readable path — writes are Landlock-confined to the task workspace, reads are not. So model-written code can read the controller token and call the target directly, bypassing the approval gate, and can call router aliases directly through policy-allowed binaries. The router, for its part, has zero inbound authentication: spending authority is reachability plus an allowed binary. It cannot distinguish the planner from a model-written <code>curl</code>, or one sandbox from another, and there is no per-task budget in it. Approvals gate the agent's tool calls, not the sandbox's capabilities. The documentation concedes the shape of this; the design accepts it as inherent to a single-UID sandbox. Readers should simply not mistake the approval gate for a sandbox-escape boundary.<sup id="fnref:28"><a class="footnote-ref" href="#fn:28">28</a></sup><sup id="fnref:29"><a class="footnote-ref" href="#fn:29">29</a></sup><sup id="fnref:30"><a class="footnote-ref" href="#fn:30">30</a></sup></p>
+<p>And the headline claim itself is configuration-dependent. Supported configurations place real secrets in the sandbox: a direct provider <code>base_url</code> with a literal, referenced, or file key; a direct parser endpoint; agent-execution MCP servers with environment or header credentials or an OAuth cache. The standalone agent — running outside the managed deployment with its own API key — is a supported mode, not a misconfiguration. Default egress is also wider than router-plus-target: the shipped OpenShell policy additionally allows GitHub, a tiktoken blob host, and telemetry endpoints, one with a <code>10.0.0.0/8</code> allowance. None of this makes the managed design weak. It makes "provider credentials never enter the sandbox" a property of the managed deployment that an operator can configure away, and the article-grade statement is the qualified one.<sup id="fnref:31"><a class="footnote-ref" href="#fn:31">31</a></sup><sup id="fnref:32"><a class="footnote-ref" href="#fn:32">32</a></sup></p>
+<p>The optional NeMo Guardrails integration deserves one sentence: it is an opt-in, input-text-only check in the router that fails closed. It does not inspect tool calls, tool results, or output, and is not an action-safety layer.<sup id="fnref:33"><a class="footnote-ref" href="#fn:33">33</a></sup></p>
+<h2 id="approvals-ordinary-and-host-bound">Approvals, ordinary and host-bound</h2>
+<p>There are two approval systems, and the difference between them is the security story.</p>
+<p>Ordinary approvals — the gate traced above — are deterministic and default-on, but their record lives inside the sandbox: pending calls persisted in the task SQLite database, re-derived from history on resume, surviving agent restart but not sandbox destruction. The approver is whoever can run the host CLI's <code>task respond</code>; there is no dashboard approver and no approver identity recorded. <code>--approve-tools</code> pre-approves ordinary tools for a new task only, cannot be broadened on resume, is revoked after crash recovery, and never covers transfer-overwrite, which always needs explicit approval. Deny is a first-class outcome: the model sees the denial and replans.<sup id="fnref2:20"><a class="footnote-ref" href="#fn:20">20</a></sup><sup id="fnref2:21"><a class="footnote-ref" href="#fn:21">21</a></sup><sup id="fnref:34"><a class="footnote-ref" href="#fn:34">34</a></sup></p>
+<p>Host-bound approvals cover MCP servers placed on the host and file transfers, and they are the strongest approval binding in the series so far. Placement is rule-based: a server with literal, referenced, header, or environment credentials is always host-executed, even if the operator asked for agent execution; OAuth and loopback servers default to host; public HTTP and stdio servers run in the sandbox. For host-placed servers the sandbox sees only a socket and a name. The host ledger — encrypted at rest — binds each approval to the sandbox instance, the task, the registration fingerprint including credential generations, the tool schema digest, the negotiated protocol metadata, and the exact arguments. Dispatch is at-most-once via an atomic claim; a possibly-executed call whose outcome was not saved becomes <code>unknown</code> and is never automatically re-armed; pending approvals expire in four hours. Even under <code>--approve-tools</code>, every host-relayed call still creates a per-call ledger record with the same binding: pre-approval is not unrecorded. Nod's approval hold snapshots exact arguments in Postgres; this binds arguments, schema, protocol, and registration together, on the host, where sandbox code cannot reach it.<sup id="fnref:35"><a class="footnote-ref" href="#fn:35">35</a></sup><sup id="fnref:36"><a class="footnote-ref" href="#fn:36">36</a></sup><sup id="fnref:37"><a class="footnote-ref" href="#fn:37">37</a></sup></p>
+<p><img alt="Approval sequence" src="figures/seq-approval.svg" /></p>
+<p>The caveat is deployment, again. The protected relay depends on a secure launch — immutable root-owned runtime verified through the Docker plane, dumpability dropped, memory-only identity, signed envelopes with nonce replay checks — and the documentation at this pin records a blocker: OpenShell 0.1.4's syscall broker interacting with the dumpability drop can fail the listener bind, in which case the protected MCP relay cannot run on that combination. The strongest approval ledger in the series may not run as shipped. That is not a reason to dismiss the design; it is a reason the article says "designed and documented, deployment-blocked at the pin" rather than "enforced."<sup id="fnref:38"><a class="footnote-ref" href="#fn:38">38</a></sup></p>
+<p>File transfer shares the relay and the ledger: VM SSH credentials never enter the sandbox; the host performs SSH/SFTP with path and symlink checks, SHA-256 verification, and size caps. Host-side MCP OAuth is authorization-code with PKCE and a loopback callback; tokens are encrypted beside the registry, and logout deletes the cache without revoking at the authorization server — a small, honest wart.<sup id="fnref:39"><a class="footnote-ref" href="#fn:39">39</a></sup><sup id="fnref:40"><a class="footnote-ref" href="#fn:40">40</a></sup></p>
+<h2 id="never-replay-an-uncertain-action">Never replay an uncertain action</h2>
+<p>Crash semantics are where NOCA is most clearly ahead of the series. In-flight state is recorded before dispatch at three layers: the <code>steps_started</code> checkpoint commits before a batch executes, model requests are charged before they are sent, and a <code>tool_started</code> audit event is written synchronously before the tool handler runs. A crash therefore leaves durable proof of what may have acted, even though the interrupted step's observation records — persisted only at settlement — are lost. Recovery treats the whole step as unknown-outcome rather than trusting partial records.<sup id="fnref:41"><a class="footnote-ref" href="#fn:41">41</a></sup><sup id="fnref:42"><a class="footnote-ref" href="#fn:42">42</a></sup></p>
+<p>Classification is conservative at the source. A call is uncertain only if it was in flight and not read-only, where read-only is an allowlist and unknown tools count as mutating. Service timeouts and 5xx responses on mutating calls are uncertain; canonical 4xx rejections are definite pre-dispatch. Mutating tool failures are never auto-retried. On resume, affected steps are rewritten interrupted, pre-approval is revoked, and async terminal operations must settle with a real return code — cancellation labels are not trusted as proof of termination.<sup id="fnref:43"><a class="footnote-ref" href="#fn:43">43</a></sup><sup id="fnref:44"><a class="footnote-ref" href="#fn:44">44</a></sup></p>
+<p>Then the system refuses to guess. Attended, it parks the task and asks the human a recovery question — inspect the target, describe which effects occurred — with the answer bound to a target fingerprint, so if the target changed while the question was outstanding, recovery restarts rather than applying a stale answer. Unattended, it replans to verify current state before repeating anything, bounded to three recoveries before the human path takes over. Pizza compensates in its event log, fx checkpoints, Browser Use salvages partial results; NOCA asks, or re-verifies, and never replays. For a harness whose actions land in someone's logged-in desktop session, that is the right refusal.<sup id="fnref:45"><a class="footnote-ref" href="#fn:45">45</a></sup><sup id="fnref:46"><a class="footnote-ref" href="#fn:46">46</a></sup></p>
+<h2 id="state-memory-and-the-audit-record">State, memory, and the audit record</h2>
+<p>State is transaction-grade for a v0.0.2. One SQLite database, four tables, WAL mode, revision-checked atomic saves, an OS flock for single-runner ownership. Everything needed to resume without the model persists: plan, step results with full message history externalized to files, observations with artifact paths, the checkpoint with requirements, limits, configuration fingerprint, and recovery state. Resume refuses if the configuration changed, and takes the stricter limits. There is no cross-task memory; nothing learned carries to the next task except operator-uploaded skills and files.<sup id="fnref2:10"><a class="footnote-ref" href="#fn:10">10</a></sup><sup id="fnref:47"><a class="footnote-ref" href="#fn:47">47</a></sup></p>
+<p>What models see is not the record but a <em>ledger view</em> of it, rendered per role: the assessor gets full observations for current-plan steps, executors get dependency evidence truncated to 2,000 characters, the planner gets 240-character summaries, with omitted counts reported and full text retrievable through a paging tool. Planner and assessor are never compacted — the ledger bounds their context structurally. Executor compaction is off by default; when enabled it archives the full history before summarizing, cuts only at complete tool-transaction boundaries, and labels the handoff as secondhand context, explicitly not proof of success. That label is the whole design in miniature: summaries are proposals, records are evidence.<sup id="fnref:48"><a class="footnote-ref" href="#fn:48">48</a></sup><sup id="fnref:49"><a class="footnote-ref" href="#fn:49">49</a></sup></p>
+<p>The audit log is a synchronous, redacted event stream — model requests, tool starts and finishes, retries, repairs — with secrets, Bearer tokens, and URL queries stripped. It is explicitly not general-purpose data-loss prevention, and it is not tamper-evident: no hash chain, no signing of the task record, so state-directory write access means undetectable edits. Integrity protections cover distribution — signed agent image, signed controller packages — not the record of what the agent did. The documentation says this plainly: audit records are for diagnosis; they do not prove a task succeeded. Given how much of the design is about proof, the unprotected record is the gap a future version should close first.<sup id="fnref:50"><a class="footnote-ref" href="#fn:50">50</a></sup><sup id="fnref:51"><a class="footnote-ref" href="#fn:51">51</a></sup></p>
+<p>Skills are an empty, unsigned extension point. The in-agent library — frontmatter Markdown, planner assigns at most three per step, deferred loading, verification sections fed to the assessor — ships with zero bundled skills in tree despite documentation implying otherwise; in practice skills are operator-uploaded. There is no signature or provenance check on skill content. The mitigations are structural: skills cannot be evidence and cannot approve tools. Whoever can write the skills directory can inject instructions into planner, executor, and assessor, so the trust boundary is the upload path — worth knowing, and currently undocumented as a boundary.<sup id="fnref:52"><a class="footnote-ref" href="#fn:52">52</a></sup></p>
+<h2 id="where-the-guarantees-do-not-apply">Where the guarantees do not apply</h2>
+<p>The repository ships three ways to drive a target, and only one carries the design. The native runtime is the subject of this article. The Codex runtime runs a third-party coding agent in the sandbox with no approval prompts by default — <code>--approve-tools</code> is rejected there as redundant — though it inherits the dummy-key router pattern. Lite mode is model-free direct controller requests from the CLI, no approval gate, authority equal to whoever runs the command; an operator-facing skill teaches external coding agents to drive it. Neither path is hidden, but a reader who meets NOCA through its benchmarks should know which runtime produced them, and the tree does not say.<sup id="fnref:53"><a class="footnote-ref" href="#fn:53">53</a></sup><sup id="fnref:54"><a class="footnote-ref" href="#fn:54">54</a></sup></p>
+<p>OpenShell enforcement is external to this repository. The in-tree policy template, owned-block patching, pinned OpenShell version with checksum verification, and signed agent image are all here; whether Landlock, seccomp, and the network proxy enforce as described is OpenShell's claim, unverified in this teardown. The shipped policy's filesystem section allows writes to <code>/app</code> broadly, with actual protection coming from root ownership and runtime immutability checks, and Landlock is <code>best_effort</code>, which may silently not enforce on older kernels. The target controllers, for their part, authenticate with a bearer token — strict mode stores only SHA-256 verifiers with constant-time comparison — but serve their API documentation unauthenticated by default, and legacy non-strict token comparison remains. None of these are the headline; all of them are the kind of edge a security-positioned toolkit gets judged on.<sup id="fnref2:32"><a class="footnote-ref" href="#fn:32">32</a></sup><sup id="fnref:55"><a class="footnote-ref" href="#fn:55">55</a></sup></p>
+<h2 id="paper-claims-graded">Paper claims, graded</h2>
+<p>The survey lens, applied to the abstract of arXiv:2612.29645 against the pinned code:</p>
+<table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Grade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Proposal/authority separation — models propose, runtime decides</td>
+<td><strong>Verified</strong> in the native runtime; Codex and Lite paths bypass it</td>
+</tr>
+<tr>
+<td>Agent/host/target split, credentials on host, OpenShell sandbox</td>
+<td><strong>Partially</strong> — true for the managed deployment; a deployment property, not an invariant</td>
+</tr>
+<tr>
+<td>Completion only with eligible cited observation, no unresolved action</td>
+<td><strong>Verified</strong>, with soft edges: eligibility is structural, meaning is assessor judgment, reviewed interruptions exempt</td>
+</tr>
+<tr>
+<td>Actions bound to observations; in-flight recorded; uncertain effects reconciled, not replayed</td>
+<td><strong>Verified</strong> agent-side; stale-state refusal is controller-side</td>
+</tr>
+<tr>
+<td>Benchmarks — OSWorld, WebArena-Verified, MyPCBench, WeaveBench</td>
+<td><strong>Vendor claims</strong> — README table only; weekly OSWorld uses a different model with private traces; the rest have no in-tree harness; WebArena ran 678 of 812 tasks, subset unexplained in tree</td>
+</tr>
+</tbody>
+</table>
+<p>That is a better scorecard than most vendor papers earn against their own code. The mechanisms are present, the qualifiers are mostly documented somewhere in the tree, and the one claim that cannot be checked at all is the one that will travel furthest. Publishing traces, or at least the harness configurations behind the table, would close the gap between the engineering standard the code sets and the evidence standard the numbers meet.<sup id="fnref2:4"><a class="footnote-ref" href="#fn:4">4</a></sup><sup id="fnref:56"><a class="footnote-ref" href="#fn:56">56</a></sup></p>
+<h2 id="subsystem-inventory">Subsystem inventory</h2>
+<table>
+<thead>
+<tr>
+<th>Subsystem</th>
+<th>Where</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Orchestrator</td>
+<td><code>agent/src/noca_agent/orchestrator.py</code></td>
+<td>~1,100 lines; loop, scheduling, completion gate, recovery</td>
+</tr>
+<tr>
+<td>Planner / assessor</td>
+<td><code>agent/src/noca_agent/planner.py</code></td>
+<td>Typed DAG, requirements, assessment; same model config</td>
+</tr>
+<tr>
+<td>Executor</td>
+<td><code>agent/src/noca_agent/executor.py</code></td>
+<td>Per-step agent run, approvals, observations, uncertain classification</td>
+</tr>
+<tr>
+<td>Profiles / tools</td>
+<td><code>agent/src/noca_agent/profiles.py</code>, <code>interaction.py</code>, <code>clients.py</code></td>
+<td>computer 10 tools, browser 5 (23 commands), terminal 10 (13 commands), plus MCP and skills in every profile</td>
+</tr>
+<tr>
+<td>Store</td>
+<td><code>agent/src/noca_agent/store.py</code></td>
+<td>SQLite, 4 tables, state machine, flock single-runner</td>
+</tr>
+<tr>
+<td>Ledger view</td>
+<td><code>agent/src/noca_agent/ledger.py</code></td>
+<td>Role-specific rendering of the record for model context</td>
+</tr>
+<tr>
+<td>Audit</td>
+<td><code>agent/src/noca_agent/audit.py</code></td>
+<td>Synchronous redacted event log; also model-retry policy</td>
+</tr>
+<tr>
+<td>Compaction</td>
+<td><code>agent/src/noca_agent/compaction.py</code></td>
+<td>Off by default; archive-before-summarize</td>
+</tr>
+<tr>
+<td>Skills</td>
+<td><code>agent/src/noca_agent/skill_library.py</code></td>
+<td>Empty catalog at pin; unsigned</td>
+</tr>
+<tr>
+<td>Router</td>
+<td><code>internal/router/</code></td>
+<td>Alias proxy, credential injection, protocol translation, no inbound auth</td>
+</tr>
+<tr>
+<td>Credentials</td>
+<td><code>internal/credentials/</code></td>
+<td>Host vault, opaque refs, fail-closed</td>
+</tr>
+<tr>
+<td>MCP broker / relay</td>
+<td><code>internal/mcphost/</code>, <code>internal/relay/</code>, <code>internal/mcpbroker/</code>, <code>internal/localmcp/</code></td>
+<td>Placement rules, approval ledger, OAuth, transfer</td>
+</tr>
+<tr>
+<td>Sandbox policy</td>
+<td><code>internal/sandbox/</code>, <code>internal/sandboxcfg/</code>, <code>internal/sandboxpkg/</code></td>
+<td>OpenShell policy, token delivery, signed image</td>
+</tr>
+<tr>
+<td>Controllers</td>
+<td><code>controllers/</code></td>
+<td>Target desktop/browser/terminal HTTPS services, bearer auth</td>
+</tr>
+<tr>
+<td>Operator surface</td>
+<td><code>internal/tui/</code>, <code>internal/vm/</code>, <code>cmd/</code></td>
+<td>Mentioned, not dissected</td>
+</tr>
+</tbody>
+</table>
+<h2 id="extension-points">Extension points</h2>
+<p>MCP is the main extension surface, with the placement rules doing the security work: credentialed servers are pulled host-side automatically, public ones run in the sandbox under the ordinary approval gate and network policy. Tool discovery is local BM25 search revealing at most one tool per search, so a large catalog does not flood the executor's context — a small, sensible answer to the tool-selection problem at the scale this system faces. Skills extend behaviour per profile with verification sections the assessor reads, subject to the empty-catalog and unsigned-content caveats above. Model providers extend through router aliases rather than agent configuration, which is the right seam: adding a provider is a host decision, invisible to the sandbox. What is not extensible, deliberately, is authority: there is no plugin path that approves its own calls, writes evidence, or marks a task complete.<sup id="fnref2:35"><a class="footnote-ref" href="#fn:35">35</a></sup><sup id="fnref2:52"><a class="footnote-ref" href="#fn:52">52</a></sup><sup id="fnref:57"><a class="footnote-ref" href="#fn:57">57</a></sup></p>
+<h2 id="tradeoffs">Tradeoffs</h2>
+<p>NOCA trades autonomy for provability, consistently. The assessor gate, correction bounds, no-replan-on-invalid-evidence rule, approval parking with no timeout, and recovery questions all make tasks slower and sometimes stuck where a looser harness would press on. For computer use against a real session, that is the correct side of the trade; it also means unattended operation is bounded by design — three unattended recoveries, then a human is required.</p>
+<p>The three-zone split trades operational simplicity for credential hygiene. Provisioning a sandbox, a router, controllers, and a target is a lot of machinery next to running an agent with an API key, and the repository's size — most of it provisioning and operator surface — reflects that. The payoff is that the most dangerous secrets are absent from the least trusted zone in the deployment the authors intend. The cost is that the guarantee evaporates in configurations the same repository supports, and an operator has to know which deployment they are in.</p>
+<p>Same-model assessment trades independence for coherence. The assessor knows the plan's intent because it is the planner's configuration; it also shares the planner's blind spots. The deterministic gate catches missing and ineligible citations, not wrong ones. An independent assessor role would be a small config change with a real reliability question attached — the series has seen both answers (fx's reviewer model, Browser Use's deleted Judge) and NOCA's citation gate is a genuinely different third option, but its semantic half remains one model grading work it planned.</p>
+<p>Finally, maturity. The runtime core is unusually finished for v0.0.2 — transaction-style state, recovery semantics, 813 tests, no TODOs in the agent source. The edges are where the youth shows: uncapped model requests by default, an empty skill catalog, an unprotected audit record, a possibly-unrunnable protected relay, benchmarks without traces, and a changelog still describing a migration. The design deserves the scrutiny its claims invite; at this pin it mostly survives it.</p>
+<h2 id="comparison-matrix-row">Comparison-matrix row</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Dimension</th>
+<th>NOCA (0.0.2)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Agent loop</td>
+<td>Deterministic ~1,100-line orchestrator over SQLite state machine: plan (typed DAG) → parallel executor batches with per-profile resource locks → assess; Pydantic AI as turn engine (4 Agent constructions); 400 steps / 400 substeps, model requests uncapped by default, no wall-clock or cost limit; budget charged before sending, never resets on resume</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Tool system</td>
+<td>Three profiles fixed per step by planner: computer_use 10 tools (state-bound action batches), browser_use 5 (one tool, 23 commands), terminal_use 10 (one tool, 13 commands, plus agent-side local file/command); every profile also gets MCP tools behind BM25 search_tools (≤1 revealed per search) and deferred skills; terminate requires evidence ids from the step's own observations</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Model providers</td>
+<td>OpenAI-compatible transport only; roles planner/assessor (shared config, no assessor role), executor per profile, vision, compaction; managed deployment routes aliases (noca/general, noca/planning, noca/parser) through host router that injects provider credentials — sandbox holds dummy key; standalone direct-provider config supported</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Prompt construction</td>
+<td>Role instructions per profile; planner/assessor receive requirements, plan, and ledger view as JSON context; executors get dependency evidence at 2,000 chars, summaries at 240; assessor gets full current-plan observations plus ≤8 evidence screenshots; skill text injected as guidance, verification sections to assessor</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Memory/session</td>
+<td>No cross-task memory; per-task SQLite (4 tables, WAL, revision-checked atomic saves, flock single-runner) + externalized history/artifact files; ledger is a role-specific view, store is the record; executor compaction off by default, archive-before-summarize, handoff labelled secondhand; planner/assessor never compacted</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Reasoning/planning</td>
+<td>Planner emits typed step DAG with deterministic graph validation, no execution tools; requirements seeded from query verbatim, planner additions merge and can never be dropped; replacement rules: reuse only completed-with-evidence, failed step cannot retry unchanged, all-reuse rejected; assessor judges per-requirement with citations inside a deterministic completion gate (≤2 corrections, once-per-task restore, then pause/fail, no replan)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Extensibility</td>
+<td>MCP with placement rules (credentialed servers host-executed automatically, public in sandbox); skills frontmatter library, ≤3 assigned per step, zero bundled at pin, unsigned; providers added as host router aliases; no extension path to approve, evidence, or complete</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Interfaces</td>
+<td>Go CLI + TUI on host (approvals via task respond only), OpenShell sandbox running Python agent, target VM/physical machine with desktop/browser/terminal HTTPS controllers in the user session; Codex runtime and model-free Lite mode as alternate paths without the guarantees</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Failure handling</td>
+<td>In-flight recorded pre-dispatch at three layers (step checkpoint, request charge, tool_started audit); uncertain mutating outcomes never replayed — human recovery question bound to target fingerprint, or ≤3 unattended re-verify replans; async ops settle only on real return code; pre-approval revoked on recovery; mutating failures never auto-retried</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Security model</td>
+<td>Three-zone authority split (sandbox proposes / host credentials+router+ledger / target session); deterministic approval allowlist, batch-atomic, exact-args resume, no timeout; host MCP approval ledger binds instance+task+registration+schema+protocol+exact args, dispatch-at-most-once, recorded even under pre-approval (deployment-blocked on pinned OpenShell per docs); credentials-in-sandbox is a managed-deployment property — router has no inbound auth, sandbox holds controller token readable by model-written code</td>
+</tr>
+</tbody>
+</table>
+<h2 id="endnotes">Endnotes</h2>
+<section class="footnote">
+<hr />
+<ol>
+<li id="fn:1">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/CHANGELOG.md"><code>CHANGELOG.md</code></a> — Unreleased-only changelog documenting the GitLab-to-GitHub migration, renames, and breaking changes; pin verified as lightweight tag <code>v0.0.2</code> exactly at HEAD.&#160;<a class="footnote-backref" href="#fnref:1" title="Jump back to footnote 1 in the text">&#8617;</a></p>
+</li>
+<li id="fn:2">
+<p>Line and file counts measured at the pin over <code>git ls-files</code>. Agent: <code>agent/src/noca_agent/</code>; Go security core: <code>internal/router/</code>, <code>internal/credentials/</code>, <code>internal/relay/</code>, <code>internal/mcphost/</code>, <code>internal/mcpbroker/</code>, <code>internal/localmcp/</code>, <code>internal/vmrelay/</code>, <code>internal/vmtransfer/</code>, <code>internal/sandbox*/</code>, <code>internal/harnesscli/</code>. Pydantic AI pin at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/pyproject.toml#L16"><code>agent/pyproject.toml#L16</code></a>.&#160;<a class="footnote-backref" href="#fnref:2" title="Jump back to footnote 2 in the text">&#8617;</a></p>
+</li>
+<li id="fn:3">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/LICENSE#L1-L10"><code>LICENSE#L1-L10</code></a> — standard unmodified Apache License 2.0 text with NVIDIA copyright header, in tree at the pin.&#160;<a class="footnote-backref" href="#fnref:3" title="Jump back to footnote 3 in the text">&#8617;</a></p>
+</li>
+<li id="fn:4">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/README.md#L53-L62"><code>README.md#L53-L62</code></a> — benchmark table (OSWorld, WebArena-Verified 678 of 812, MyPCBench, WeaveBench), the only place the numbers exist in tree; weekly workflow at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/.github/workflows/osworld-weekly.yml"><code>.github/workflows/osworld-weekly.yml</code></a> uses an external harness, private S3 traces, and a different model than the paper.&#160;<a class="footnote-backref" href="#fnref:4" title="Jump back to footnote 4 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:4" title="Jump back to footnote 4 in the text">&#8617;</a></p>
+</li>
+<li id="fn:5">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/sandboxpkg/assets/config.toml#L6-L26"><code>internal/sandboxpkg/assets/config.toml#L6-L26</code></a> — sandbox config ships aliases <code>noca/general|planning|parser</code> pointing at <code>host.openshell.internal:8090</code> with <code>api_key="dummy"</code>.&#160;<a class="footnote-backref" href="#fnref:5" title="Jump back to footnote 5 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:5" title="Jump back to footnote 5 in the text">&#8617;</a><a class="footnote-backref" href="#fnref3:5" title="Jump back to footnote 5 in the text">&#8617;</a><a class="footnote-backref" href="#fnref4:5" title="Jump back to footnote 5 in the text">&#8617;</a></p>
+</li>
+<li id="fn:6">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L33-L78"><code>agent/src/noca_agent/planner.py#L33-L78</code></a> — typed <code>Plan</code>/<code>PlanStep</code> proposals; executor <code>StepOutput</code> at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L223-L232"><code>executor.py#L223-L232</code></a>; only the orchestrator saves <code>succeeded</code>, <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L991-L995"><code>orchestrator.py#L991-L995</code></a>.&#160;<a class="footnote-backref" href="#fnref:6" title="Jump back to footnote 6 in the text">&#8617;</a></p>
+</li>
+<li id="fn:7">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/router/proxy.go#L121-L268"><code>internal/router/proxy.go#L121-L268</code></a> — alias resolution, capability enforcement, credential injection, fresh upstream request; loopback-only contract at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/inferenceendpoint/endpoint.go#L8-L14"><code>internal/inferenceendpoint/endpoint.go#L8-L14</code></a>.&#160;<a class="footnote-backref" href="#fnref:7" title="Jump back to footnote 7 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:7" title="Jump back to footnote 7 in the text">&#8617;</a></p>
+</li>
+<li id="fn:8">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/controllers/http_auth/middleware.py#L19-L86"><code>controllers/http_auth/middleware.py#L19-L86</code></a> — controller bearer authentication; agent sends the token on all controller calls, <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/clients.py#L72-L82"><code>clients.py#L72-L82</code></a>.&#160;<a class="footnote-backref" href="#fnref:8" title="Jump back to footnote 8 in the text">&#8617;</a></p>
+</li>
+<li id="fn:9">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L784-L995"><code>agent/src/noca_agent/orchestrator.py#L784-L995</code></a> — the single lifecycle loop: controls, unresolved-outcome check, planning, batched execution, replan, assessment.&#160;<a class="footnote-backref" href="#fnref:9" title="Jump back to footnote 9 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:9" title="Jump back to footnote 9 in the text">&#8617;</a></p>
+</li>
+<li id="fn:10">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/store.py#L24-L36"><code>agent/src/noca_agent/store.py#L24-L36</code></a> — store-enforced task states and transitions; atomic revision-checked saves and terminal-state guards at L335–L506.&#160;<a class="footnote-backref" href="#fnref:10" title="Jump back to footnote 10 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:10" title="Jump back to footnote 10 in the text">&#8617;</a></p>
+</li>
+<li id="fn:11">
+<p><a href="https://github.com/nVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L58-L78"><code>agent/src/noca_agent/planner.py#L58-L78</code></a> — plan schema and deterministic graph validation; planner outputs only <code>propose_plan</code>/<code>clarify</code>, L381–L386.&#160;<a class="footnote-backref" href="#fnref:11" title="Jump back to footnote 11 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:11" title="Jump back to footnote 11 in the text">&#8617;</a></p>
+</li>
+<li id="fn:12">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L838-L848"><code>agent/src/noca_agent/orchestrator.py#L838-L848</code></a> — requirement merge on plan activation: existing requirements never dropped; seeding from query at L138.&#160;<a class="footnote-backref" href="#fnref:12" title="Jump back to footnote 12 in the text">&#8617;</a></p>
+</li>
+<li id="fn:13">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L765-L782"><code>agent/src/noca_agent/orchestrator.py#L765-L782</code></a> — replacement-plan validation: reuse eligibility, attempted-id rejection, unchanged-failed and all-reuse rejection.&#160;<a class="footnote-backref" href="#fnref:13" title="Jump back to footnote 13 in the text">&#8617;</a></p>
+</li>
+<li id="fn:14">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L33-L37"><code>agent/src/noca_agent/orchestrator.py#L33-L37</code></a> — per-profile resource locks; batch scheduling at L853–L905; sequential tool calls within an executor, <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L1047"><code>executor.py#L1047</code></a>.&#160;<a class="footnote-backref" href="#fnref:14" title="Jump back to footnote 14 in the text">&#8617;</a></p>
+</li>
+<li id="fn:15">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/config.py#L206-L218"><code>agent/src/noca_agent/config.py#L206-L218</code></a> — limits defaults including uncapped <code>max_model_requests</code>; charge-before-send at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/store.py#L513-L535"><code>store.py#L513-L535</code></a>; stricter-on-resume at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L265-L268"><code>orchestrator.py#L265-L268</code></a>.&#160;<a class="footnote-backref" href="#fnref:15" title="Jump back to footnote 15 in the text">&#8617;</a></p>
+</li>
+<li id="fn:16">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/config.py#L23"><code>agent/src/noca_agent/config.py#L23</code></a> — role list with no assessor role; planner/assessor share <code>model_for("planner")</code>, <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L560-L563"><code>planner.py#L560-L563</code></a>.&#160;<a class="footnote-backref" href="#fnref:16" title="Jump back to footnote 16 in the text">&#8617;</a></p>
+</li>
+<li id="fn:17">
+<p>The four <code>Agent()</code> constructions: <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L505"><code>planner.py#L505</code></a>, <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L1011"><code>executor.py#L1011</code></a>, vision at executor L854, compaction at executor L926.&#160;<a class="footnote-backref" href="#fnref:17" title="Jump back to footnote 17 in the text">&#8617;</a></p>
+</li>
+<li id="fn:18">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/interaction.py#L187-L236"><code>agent/src/noca_agent/interaction.py#L187-L236</code></a> — screenshot returns <code>state_id</code> plus geometry; <code>computer_action(state_id, actions)</code> posts the bound batch.&#160;<a class="footnote-backref" href="#fnref:18" title="Jump back to footnote 18 in the text">&#8617;</a></p>
+</li>
+<li id="fn:19">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/interaction.py#L53-L117"><code>agent/src/noca_agent/interaction.py#L53-L117</code></a> — per-state geometry conversion, unknown state rejected; stale-state 4xx handling at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/clients.py#L137-L166"><code>clients.py#L137-L166</code></a>. Stale refusal itself is controller-side.&#160;<a class="footnote-backref" href="#fnref:19" title="Jump back to footnote 19 in the text">&#8617;</a></p>
+</li>
+<li id="fn:20">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L119-L143"><code>agent/src/noca_agent/executor.py#L119-L143</code></a> — deterministic read-only allowlist and <code>needs_approval</code>; batch validation before any sibling executes at L454–L464.&#160;<a class="footnote-backref" href="#fnref:20" title="Jump back to footnote 20 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:20" title="Jump back to footnote 20 in the text">&#8617;</a></p>
+</li>
+<li id="fn:21">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L708-L793"><code>agent/src/noca_agent/executor.py#L708-L793</code></a> — approval snapshot and exact-match continuation validation; parked <code>awaiting_input</code> state in <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/store.py#L24-L36"><code>store.py#L24-L36</code></a>, no expiry in store or orchestrator.&#160;<a class="footnote-backref" href="#fnref:21" title="Jump back to footnote 21 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:21" title="Jump back to footnote 21 in the text">&#8617;</a></p>
+</li>
+<li id="fn:22">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L565-L691"><code>agent/src/noca_agent/executor.py#L565-L691</code></a> — observation recording, argument redaction, screenshot validation and artifact filing; <code>terminate</code> evidence validation at L904–L916.&#160;<a class="footnote-backref" href="#fnref:22" title="Jump back to footnote 22 in the text">&#8617;</a></p>
+</li>
+<li id="fn:23">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L93-L111"><code>agent/src/noca_agent/planner.py#L93-L111</code></a> — <code>Assessment</code>/<code>RequirementOutcome</code> schema; assessor input assembly at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L912-L918"><code>orchestrator.py#L912-L918</code></a>, evidence screenshots at L690–L711.&#160;<a class="footnote-backref" href="#fnref:23" title="Jump back to footnote 23 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:23" title="Jump back to footnote 23 in the text">&#8617;</a></p>
+</li>
+<li id="fn:24">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L40-L82"><code>agent/src/noca_agent/orchestrator.py#L40-L82</code></a> — correctable gaps, <code>eligible_evidence</code>, and <code>completion_errors</code>: the deterministic gate.&#160;<a class="footnote-backref" href="#fnref:24" title="Jump back to footnote 24 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:24" title="Jump back to footnote 24 in the text">&#8617;</a></p>
+</li>
+<li id="fn:25">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L934-L990"><code>agent/src/noca_agent/orchestrator.py#L934-L990</code></a> — correction bound, dropped-step restore, pause/fail without replan, replan on unmet requirements.&#160;<a class="footnote-backref" href="#fnref:25" title="Jump back to footnote 25 in the text">&#8617;</a></p>
+</li>
+<li id="fn:26">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L790-L802"><code>agent/src/noca_agent/orchestrator.py#L790-L802</code></a> — loop-top unresolved-outcome check with reviewed/clean-interruption exemptions.&#160;<a class="footnote-backref" href="#fnref:26" title="Jump back to footnote 26 in the text">&#8617;</a></p>
+</li>
+<li id="fn:27">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/docs/credential-storage.md#L3-L28"><code>docs/credential-storage.md#L3-L28</code></a> — host vault backends, opaque <code>ncu1:</code> references, fail-closed, no plaintext fallback.&#160;<a class="footnote-backref" href="#fnref:27" title="Jump back to footnote 27 in the text">&#8617;</a></p>
+</li>
+<li id="fn:28">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/sandboxcfg/token_delivery.go#L18-L32"><code>internal/sandboxcfg/token_delivery.go#L18-L32</code></a> — controller token delivery to 0600 tmpfs file; agent-side read-any-path at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/profiles.py#L155-L165"><code>profiles.py#L155-L165</code></a>, Landlock write-guard at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/_write_guard.py#L1-L57"><code>_write_guard.py#L1-L57</code></a>.&#160;<a class="footnote-backref" href="#fnref:28" title="Jump back to footnote 28 in the text">&#8617;</a></p>
+</li>
+<li id="fn:29">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/router/proxy.go#L121-L138"><code>internal/router/proxy.go#L121-L138</code></a> — router dispatch with no inbound authentication check; allowed binaries in <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/sandboxpkg/assets/policy.yaml#L1-L61"><code>internal/sandboxpkg/assets/policy.yaml#L1-L61</code></a>.&#160;<a class="footnote-backref" href="#fnref:29" title="Jump back to footnote 29 in the text">&#8617;</a></p>
+</li>
+<li id="fn:30">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/docs/mcp-support.md#L141-L147"><code>docs/mcp-support.md#L141-L147</code></a> — documentation conceding workload processes can disrupt availability or edit task data; memory-only relay identity at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/mcp_relay_identity.py#L70-L83"><code>mcp_relay_identity.py#L70-L83</code></a>.&#160;<a class="footnote-backref" href="#fnref:30" title="Jump back to footnote 30 in the text">&#8617;</a></p>
+</li>
+<li id="fn:31">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/config.py#L82-L92"><code>agent/src/noca_agent/config.py#L82-L92</code></a> — direct provider settings accepting literal/ref/file keys; agent-execution MCP credentials at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/docs/mcp-support.md#L36-L42"><code>docs/mcp-support.md#L36-L42</code></a>.&#160;<a class="footnote-backref" href="#fnref:31" title="Jump back to footnote 31 in the text">&#8617;</a></p>
+</li>
+<li id="fn:32">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/sandboxpkg/assets/policy.yaml#L1-L76"><code>internal/sandboxpkg/assets/policy.yaml#L1-L76</code></a> — shipped egress allowances (router, GitHub, tiktoken, telemetry) and filesystem policy with <code>best_effort</code> Landlock.&#160;<a class="footnote-backref" href="#fnref:32" title="Jump back to footnote 32 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:32" title="Jump back to footnote 32 in the text">&#8617;</a></p>
+</li>
+<li id="fn:33">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/docs/router-guardrails.md#L3-L5"><code>docs/router-guardrails.md#L3-L5</code></a> — Guardrails check is opt-in, input-text-only, fail-closed; no tool-call or output inspection.&#160;<a class="footnote-backref" href="#fnref:33" title="Jump back to footnote 33 in the text">&#8617;</a></p>
+</li>
+<li id="fn:34">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/cmd/task.go#L185-L186"><code>cmd/task.go#L185-L186</code></a> — host CLI <code>task respond</code> approver surface; <code>--approve-tools</code> scoping at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/harnesscli/client.go#L105-L113"><code>internal/harnesscli/client.go#L105-L113</code></a>, transfer-overwrite exception at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L458-L461"><code>executor.py#L458-L461</code></a>.&#160;<a class="footnote-backref" href="#fnref:34" title="Jump back to footnote 34 in the text">&#8617;</a></p>
+</li>
+<li id="fn:35">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/localmcp/registry.go#L155-L192"><code>internal/localmcp/registry.go#L155-L192</code></a> — MCP placement rules and credential-free sandbox serialization of host servers.&#160;<a class="footnote-backref" href="#fnref:35" title="Jump back to footnote 35 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:35" title="Jump back to footnote 35 in the text">&#8617;</a></p>
+</li>
+<li id="fn:36">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/mcphost/dispatch.go#L13-L122"><code>internal/mcphost/dispatch.go#L13-L122</code></a> — method allowlist, schema/protocol/args binding, ledger recording even under pre-approval.&#160;<a class="footnote-backref" href="#fnref:36" title="Jump back to footnote 36 in the text">&#8617;</a></p>
+</li>
+<li id="fn:37">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/relay/dispatch.go#L8-L45"><code>internal/relay/dispatch.go#L8-L45</code></a> — atomic claim, dispatch-at-most-once, <code>unknown</code> never re-armed; four-hour expiry at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/relay/approval.go#L53"><code>internal/relay/approval.go#L53</code></a>.&#160;<a class="footnote-backref" href="#fnref:37" title="Jump back to footnote 37 in the text">&#8617;</a></p>
+</li>
+<li id="fn:38">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/docs/mcp-support.md#L188-L196"><code>docs/mcp-support.md#L188-L196</code></a> — documented OpenShell 0.1.4 blocker for the protected relay; secure launch at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/mcp_secure_launch.py#L48-L121"><code>mcp_secure_launch.py#L48-L121</code></a>.&#160;<a class="footnote-backref" href="#fnref:38" title="Jump back to footnote 38 in the text">&#8617;</a></p>
+</li>
+<li id="fn:39">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/transfer.py#L4-L149"><code>agent/src/noca_agent/transfer.py#L4-L149</code></a> — transfer as protected relay call, sandbox never handles SSH secrets.&#160;<a class="footnote-backref" href="#fnref:39" title="Jump back to footnote 39 in the text">&#8617;</a></p>
+</li>
+<li id="fn:40">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/mcphost/oauth.go#L36-L313"><code>internal/mcphost/oauth.go#L36-L313</code></a> — host OAuth authorization-code + PKCE; logout semantics at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/docs/mcp-support.md#L74-L90"><code>docs/mcp-support.md#L74-L90</code></a>.&#160;<a class="footnote-backref" href="#fnref:40" title="Jump back to footnote 40 in the text">&#8617;</a></p>
+</li>
+<li id="fn:41">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L881-L884"><code>agent/src/noca_agent/orchestrator.py#L881-L884</code></a> — <code>steps_started</code> persisted before batch dispatch; request charging at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/store.py#L513-L535"><code>store.py#L513-L535</code></a>.&#160;<a class="footnote-backref" href="#fnref:41" title="Jump back to footnote 41 in the text">&#8617;</a></p>
+</li>
+<li id="fn:42">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L522-L532"><code>agent/src/noca_agent/executor.py#L522-L532</code></a> — in-flight marking and synchronous <code>tool_started</code> audit before the handler runs.&#160;<a class="footnote-backref" href="#fnref:42" title="Jump back to footnote 42 in the text">&#8617;</a></p>
+</li>
+<li id="fn:43">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L490-L494"><code>agent/src/noca_agent/executor.py#L490-L494</code></a> — uncertain classification; service-error uncertainty at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/clients.py#L133-L182"><code>clients.py#L133-L182</code></a>.&#160;<a class="footnote-backref" href="#fnref:43" title="Jump back to footnote 43 in the text">&#8617;</a></p>
+</li>
+<li id="fn:44">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L85-L102"><code>agent/src/noca_agent/orchestrator.py#L85-L102</code></a> — async operation settlement requiring a real return code.&#160;<a class="footnote-backref" href="#fnref:44" title="Jump back to footnote 44 in the text">&#8617;</a></p>
+</li>
+<li id="fn:45">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L447-L488"><code>agent/src/noca_agent/orchestrator.py#L447-L488</code></a> — attended recovery: interrupted rewrite, pre-approval revoked, fingerprint-bound human question.&#160;<a class="footnote-backref" href="#fnref:45" title="Jump back to footnote 45 in the text">&#8617;</a></p>
+</li>
+<li id="fn:46">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L418-L445"><code>agent/src/noca_agent/orchestrator.py#L418-L445</code></a> — unattended recovery bounded to three re-verify replans.&#160;<a class="footnote-backref" href="#fnref:46" title="Jump back to footnote 46 in the text">&#8617;</a></p>
+</li>
+<li id="fn:47">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/store.py#L108-L163"><code>agent/src/noca_agent/store.py#L108-L163</code></a> — schema, WAL, flock single-runner; resume configuration refusal at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L245-L283"><code>orchestrator.py#L245-L283</code></a>.&#160;<a class="footnote-backref" href="#fnref:47" title="Jump back to footnote 47 in the text">&#8617;</a></p>
+</li>
+<li id="fn:48">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/ledger.py#L17-L70"><code>agent/src/noca_agent/ledger.py#L17-L70</code></a> — ledger detail levels per role; role wiring at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L618-L641"><code>orchestrator.py#L618-L641</code></a>.&#160;<a class="footnote-backref" href="#fnref:48" title="Jump back to footnote 48 in the text">&#8617;</a></p>
+</li>
+<li id="fn:49">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/compaction.py#L305-L364"><code>agent/src/noca_agent/compaction.py#L305-L364</code></a> — transaction-boundary cuts, archive-before-summarize, secondhand-context handoff header; off by default, <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/config.py#L210-L211"><code>config.py#L210-L211</code></a>.&#160;<a class="footnote-backref" href="#fnref:49" title="Jump back to footnote 49 in the text">&#8617;</a></p>
+</li>
+<li id="fn:50">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/audit.py#L81-L124"><code>agent/src/noca_agent/audit.py#L81-L124</code></a> — audit redaction, explicitly not general-purpose DLP.&#160;<a class="footnote-backref" href="#fnref:50" title="Jump back to footnote 50 in the text">&#8617;</a></p>
+</li>
+<li id="fn:51">
+<p>Signed distribution vs unprotected record: image verification in <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/docs/architecture.md#L88-L92"><code>docs/architecture.md#L88-L92</code></a>; no hash chain or signing of the task record anywhere in the agent package at the pin.&#160;<a class="footnote-backref" href="#fnref:51" title="Jump back to footnote 51 in the text">&#8617;</a></p>
+</li>
+<li id="fn:52">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/skill_library.py#L89-L174"><code>agent/src/noca_agent/skill_library.py#L89-L174</code></a> — skill loading, assignment, guidance-not-evidence; zero bundled skills in tree despite packaging declaration at <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/pyproject.toml#L31"><code>agent/pyproject.toml#L31</code></a>.&#160;<a class="footnote-backref" href="#fnref:52" title="Jump back to footnote 52 in the text">&#8617;</a><a class="footnote-backref" href="#fnref2:52" title="Jump back to footnote 52 in the text">&#8617;</a></p>
+</li>
+<li id="fn:53">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/cmd/task.go#L367-L368"><code>cmd/task.go#L367-L368</code></a> — Codex runtime has no approval prompts, <code>--approve-tools</code> rejected as redundant.&#160;<a class="footnote-backref" href="#fnref:53" title="Jump back to footnote 53 in the text">&#8617;</a></p>
+</li>
+<li id="fn:54">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/cli.py#L112-L130"><code>agent/src/noca_agent/cli.py#L112-L130</code></a> — Lite mode direct controller commands, no model, no approval gate.&#160;<a class="footnote-backref" href="#fnref:54" title="Jump back to footnote 54 in the text">&#8617;</a></p>
+</li>
+<li id="fn:55">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/openshell/runtime.go#L37-L228"><code>internal/openshell/runtime.go#L37-L228</code></a> — pinned OpenShell download, checksum, version verification; enforcement itself is external. Controller docs unauthenticated by default, <a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/controllers/http_auth/middleware.py#L20-L30"><code>controllers/http_auth/middleware.py#L20-L30</code></a>.&#160;<a class="footnote-backref" href="#fnref:55" title="Jump back to footnote 55 in the text">&#8617;</a></p>
+</li>
+<li id="fn:56">
+<p>Paper: arXiv:2612.29645, "NVIDIA-Labs Open Computer Agent (NOCA): Secure, Scalable Computer Use" (2026-12-17); also in tree as <code>whitepaper/noca-whitepaper-preview.pdf</code>. Grades are against the pinned code, claim by claim, in the recon slices.&#160;<a class="footnote-backref" href="#fnref:56" title="Jump back to footnote 56 in the text">&#8617;</a></p>
+</li>
+<li id="fn:57">
+<p><a href="https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/mcp.py#L199-L276"><code>agent/src/noca_agent/mcp.py#L199-L276</code></a> — local BM25 <code>search_tools</code>, at most one tool revealed per search by default.&#160;<a class="footnote-backref" href="#fnref:57" title="Jump back to footnote 57 in the text">&#8617;</a></p>
+</li>
+</ol>
+</section>
+</main>
+</body>
+</html>

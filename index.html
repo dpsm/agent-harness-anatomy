@@ -446,6 +446,16 @@
     </div>
   </div>
 
+  <div class="article" id="noca">
+    <h2>#33 &mdash; NOCA: models propose, the runtime decides</h2>
+    <p>NVIDIA&rsquo;s Open Computer Agent is the series&rsquo; first full computer-use harness, and it splits authority across three machines. The Python agent runs in an OpenShell sandbox holding only model aliases and a dummy API key; planner, executors and assessor return typed proposals &mdash; a step DAG, a tool call, a verdict &mdash; and none of them can mark a task done. The host holds the credential vault, the router that injects real provider keys into alias requests, and the approval ledger; the target&rsquo;s desktop, browser and terminal controllers act inside the user&rsquo;s logged-in session, which is the blast radius everything else is designed around. Graphical actions must cite the observed <code>state_id</code> they were chosen from, state-changing calls park for host approval under a deterministic allowlist, uncertain outcomes are reconciled by asking or re-verifying rather than replayed, and a task succeeds only when every requirement cites an eligible recorded observation and no outcome is unresolved &mdash; the assessor proposes, a mechanical gate decides. The honest seams are in the article too: the credential split is a property of the managed deployment that supported configurations beside it quietly remove, the router has no inbound authentication, model-written code shares a UID with the controller token, the assessor is the planner&rsquo;s own model, and the benchmark numbers ship without in-tree traces.</p>
+    <div class="links">
+      <a class="primary" href="noca/trace.html">Follow one task across three machines</a>
+      <a href="diagrams/template.html?data=../noca/diagrams/noca.json">Interactive diagram</a>
+      <a href="noca/">Read the article</a>
+    </div>
+  </div>
+
   <div class="article">
     <h2>Field Notes &mdash; shorter pieces between teardowns</h2>
     <p>Not every system worth dissecting runs an agent loop. Field Notes are

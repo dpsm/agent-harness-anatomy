@@ -3,7 +3,7 @@
 # Agent Harness Anatomy
 
 Rigorous, source-grounded architecture teardowns of AI agent harnesses —
-31 teardowns and counting, from pi and aider to fx and Nod.
+33 teardowns and counting, from pi and aider to Nod and NOCA.
 Every behavioral claim is pinned to verifiable source code; no product-review prose.
 
 Companion repo to the Substack series.
@@ -47,6 +47,7 @@ By **David P. S. Marques** — [LinkedIn](https://ca.linkedin.com/in/dpsmarques)
 | 29 | Browser Use (v1.0.0 @ 070be98) | [browser-use/article.md](browser-use/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/browser-use-one-tool-a-persistent) |
 | 30 | fx (v0.0.18 @ 6196071) | [fx/article.md](fx/article.md) | [Read on Substack](https://agentharnessanatomy.substack.com/p/fx-the-harness-as-a-component-judged) |
 | 31 | Nod (nod-v0.9.8 @ b8b1be8) | [nod/article.md](nod/article.md) | forthcoming |
+| 33 | NOCA (v0.0.2 @ 0807956) | [noca/article.md](noca/article.md) | forthcoming |
 
 ## Embedded Harness Anatomy
 

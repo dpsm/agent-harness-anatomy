@@ -1,0 +1,229 @@
+{
+ "title": "One task, three machines, cited completion - NOCA v0.0.2",
+ "example_input": "\"Open the Q3 spreadsheet on the desktop, update the total, save it, and confirm the saved value\": the planner proposes a typed DAG, executors act through state-bound controller calls, the save waits for host approval, and completion requires assessor citations that pass a deterministic gate.",
+ "note": "Every module link pins the exact commit this teardown is based on - NVIDIA/NOCA @ 0807956, tag v0.0.2.",
+ "repo": "https://github.com/NVIDIA/NOCA",
+ "sha": "0807956d52a0da2664259973ceb5d1e9122dd00f",
+ "steps": [
+  {
+   "step": 1,
+   "node": "cli",
+   "title": "The operator submits a task from the host",
+   "code": "task.go:54",
+   "narrative": "\"Open the Q3 spreadsheet on the desktop, update the total, save it, and confirm the saved value\" starts as a host CLI command naming a target and a task id. The Go CLI provisions the OpenShell sandbox and the target controllers; the Python agent inside the sandbox only ever sees model aliases and a dummy api_key.",
+   "representation": "noca task start <target> --task-id <id> --query \"...\"\nhost: sandbox + controllers provisioned\nsandbox config: model = \"noca/general\", api_key = \"dummy\"\nprovider keys: stay in the host vault, behind the router",
+   "modules": [
+    {
+     "file": "cmd/task.go:54",
+     "label": "task start command",
+     "line": 54,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/cmd/task.go#L54"
+    },
+    {
+     "file": "internal/sandboxpkg/assets/config.toml:6",
+     "label": "dummy key + alias config",
+     "line": 6,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/internal/sandboxpkg/assets/config.toml#L6"
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "node": "orchestrator",
+   "title": "Requirements are seeded from the query, verbatim",
+   "code": "orchestrator.py:138",
+   "narrative": "The orchestrator seeds the requirement list with the query itself, word for word. Planner-proposed requirements merge in later and can never be dropped on replan, so the completion bar only ever grows - though nothing deterministic stops the planner adding a spurious requirement that then gates completion.",
+   "representation": "requirements = [query]          # r1, verbatim\non replan: requirements = old + new (deduplicated)\nnever dropped, never paraphrased away\nassessor must answer for every r1..rn",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/orchestrator.py:138",
+     "label": "requirements seeded as [query]",
+     "line": 138,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L138"
+    },
+    {
+     "file": "agent/src/noca_agent/orchestrator.py:838",
+     "label": "requirements merge, never drop",
+     "line": 838,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L838"
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "node": "planner",
+   "title": "The planner proposes a typed step DAG",
+   "code": "planner.py:33",
+   "narrative": "The planner model has no execution tools: its only outputs are propose_plan or clarify. Each PlanStep names a description, one of the three profiles, dependencies, reuse and skills, and the graph is validated deterministically - unique ids, known dependencies, no cycles - before anything runs.",
+   "representation": "PlanStep {id, description, profile,\n          dependencies, reuse, skills}\noutputs: propose_plan | clarify   # no tools\nvalidation: unique ids, deps known, acyclic",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/planner.py:33",
+     "label": "PlanStep typed DAG node",
+     "line": 33,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L33"
+    },
+    {
+     "file": "agent/src/noca_agent/planner.py:383",
+     "label": "propose_plan / clarify outputs",
+     "line": 383,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L383"
+    }
+   ]
+  },
+  {
+   "step": 4,
+   "node": "orchestrator",
+   "title": "Ready steps run in conflict-free parallel batches",
+   "code": "orchestrator.py:862",
+   "narrative": "The orchestrator picks steps whose dependencies are completed and batches them under per-profile resource locks - computer overlaps nothing, browser can overlap terminal, concurrency defaults to 4. The batch is checkpointed as steps_started before dispatch, so a crash leaves a record of what may have run.",
+   "representation": "ready = deps all completed\nbatch: resource locks per profile (computer: exclusive)\n_save(\"running\", \"steps_started\", started_steps=[...])\nthen dispatch - in-flight recorded before it runs",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/orchestrator.py:862",
+     "label": "parallel batch selection",
+     "line": 862,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L862"
+    },
+    {
+     "file": "agent/src/noca_agent/orchestrator.py:881",
+     "label": "steps_started checkpoint",
+     "line": 881,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L881"
+    }
+   ]
+  },
+  {
+   "step": 5,
+   "node": "executors",
+   "title": "Graphical actions are bound to the observed state",
+   "code": "interaction.py:210",
+   "narrative": "A computer_use executor first observes: the screenshot or accessibility snapshot returns a state_id with its geometry. computer_action must cite that state_id, grid coordinates convert using the geometry remembered for that exact state, and a stale state comes back as a canonical rejection from the controller - not a click on whatever is there now.",
+   "representation": "computer(screenshot) -> {state_id, geometry}\ncomputer_action(state_id, actions=[click ...])\nunknown state: ModelRetry; stale state: 4xx rejection\nnext action: successor state_id, or observe again",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/interaction.py:210",
+     "label": "state-bound computer_action",
+     "line": 210,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/interaction.py#L210"
+    },
+    {
+     "file": "agent/src/noca_agent/clients.py:150",
+     "label": "stale-state rejection codes",
+     "line": 150,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/clients.py#L150"
+    }
+   ]
+  },
+  {
+   "step": 6,
+   "node": "executors",
+   "title": "A state-changing call pauses for host approval",
+   "code": "executor.py:139",
+   "narrative": "Saving the spreadsheet is not read-only, so needs_approval gates it: browser calls always, unknown and MCP tools always, anything outside the read-only allowlist. The task parks in persisted awaiting_input with no timeout until the operator answers with the host CLI; resume requires the exact args, step, profile and coordinate scale that were approved, batch-atomically.",
+   "representation": "needs_approval(tool, args) -> park awaiting_input\noperator: noca task respond --decision approve|deny\nresume check: args + step + profile + scale identical\none decision for the whole batch; no timeout",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/executor.py:139",
+     "label": "needs_approval allowlist gate",
+     "line": 139,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L139"
+    },
+    {
+     "file": "agent/src/noca_agent/executor.py:785",
+     "label": "exact-match approval resume",
+     "line": 785,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L785"
+    }
+   ]
+  },
+  {
+   "step": 7,
+   "node": "store",
+   "title": "Every tool result becomes a recorded observation",
+   "code": "executor.py:657",
+   "narrative": "Tool results are filed as observations with redacted arguments and validated screenshot artifacts, and terminate(completed) must cite observation IDs from this step - meta-tools excluded. If a call's outcome is unknown after a crash, the step is treated as uncertain and reconciled by asking or re-verifying, never replayed on assumption.",
+   "representation": "Observation {id, tool, redacted args, artifacts}\nterminate(completed, evidence=[observation ids])\nuncertain outcome: ask / re-verify - never replay\nstate: SQLite tasks/steps/requests/events (WAL)",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/executor.py:657",
+     "label": "observation recording",
+     "line": 657,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L657"
+    },
+    {
+     "file": "agent/src/noca_agent/executor.py:891",
+     "label": "terminate requires evidence IDs",
+     "line": 891,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/executor.py#L891"
+    }
+   ]
+  },
+  {
+   "step": 8,
+   "node": "planner",
+   "title": "The assessor judges, citing observations",
+   "code": "planner.py:389",
+   "narrative": "When the plan's steps settle, the assessor - the planner's own model config, no tools - receives the requirements, the full observations of current-plan steps and at most eight evidence screenshots. It returns satisfied, unmet or unknown per requirement, each satisfied verdict citing {step_id, observation_id}. It cannot declare the task successful.",
+   "representation": "assess(requirements, observations, <=8 images)\n-> [{requirement_id, status: satisfied|unmet|unknown,\n     evidence: [{step_id, observation_id}]}]\n\"You cannot execute tools or declare success\"",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/planner.py:389",
+     "label": "assess_task, planner model",
+     "line": 389,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L389"
+    },
+    {
+     "file": "agent/src/noca_agent/planner.py:462",
+     "label": "assessor cannot declare success",
+     "line": 462,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/planner.py#L462"
+    }
+   ]
+  },
+  {
+   "step": 9,
+   "node": "orchestrator",
+   "title": "A deterministic gate checks the citations",
+   "code": "orchestrator.py:67",
+   "narrative": "The orchestrator checks the assessment mechanically: exact requirement coverage, every requirement satisfied, at least one citation each, every citation eligible - current-plan completed step, no uncertain or error outcome, artifacts on disk - and no unresolved action anywhere. Citation-only gaps get at most two assessor corrections, then a once-per-task restore of dropped steps, then pause or fail; deliberately no replan, which would reset the bound.",
+   "representation": "completion_errors(assessment, requirements, results)\ncoverage? all satisfied? citations eligible?\nunresolved outcome anywhere? -> reject\ngaps: correction <=2 -> restore once -> pause/fail",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/orchestrator.py:67",
+     "label": "completion_errors gate",
+     "line": 67,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L67"
+    },
+    {
+     "file": "agent/src/noca_agent/orchestrator.py:934",
+     "label": "correction / restore / pause paths",
+     "line": 934,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L934"
+    }
+   ]
+  },
+  {
+   "step": 10,
+   "node": "orchestrator",
+   "title": "Only the orchestrator saves succeeded",
+   "code": "orchestrator.py:993",
+   "narrative": "With the gate green, the orchestrator - not any model - saves the task as succeeded with the final assessment attached. Unmet requirements would instead replan with the full assessment as the reason. Done means cited: every requirement satisfied, each citing an eligible recorded observation, no unresolved outcome.",
+   "representation": "_save(\"succeeded\", \"completion_checks_passed\",\n      final=assessment)\nunmet -> replan with assessment as reason\nmodels propose; the runtime decides",
+   "modules": [
+    {
+     "file": "agent/src/noca_agent/orchestrator.py:993",
+     "label": "succeeded saved by orchestrator",
+     "line": 993,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/orchestrator.py#L993"
+    },
+    {
+     "file": "agent/src/noca_agent/store.py:24",
+     "label": "task state machine",
+     "line": 24,
+     "url": "https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/store.py#L24"
+    }
+   ]
+  }
+ ]
+}
