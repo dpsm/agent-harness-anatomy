@@ -1,0 +1,229 @@
+{
+ "title": "NOOA \u2014 one generation-method call, traced",
+ "example_input": "await agent.summarize(report) on a developer-declared Analyst class; exercises metaclass wrapping, visibility-as-tools, append-only context, in-process CodeAct cell, typed return validation, and opt-in memory.",
+ "note": "NOOA @ e3af2cb, main HEAD 2026-12-24 (latest tag v0.0.13 lags 762 commits).",
+ "repo": "https://github.com/NVIDIA-NeMo/labs-OO-Agents",
+ "sha": "e3af2cb23214c1b1e7ff6f6d34839d639125c728",
+ "steps": [
+  {
+   "step": 1,
+   "node": "devclass",
+   "title": "Developer declares the agent class",
+   "code": "README.md:44",
+   "narrative": "Fields are state, methods are capabilities, docstrings are prompts, annotations are contracts. An async def method ending in ... has no body to run; its implementation will be a model call shaped by its signature and docstring.",
+   "representation": "class Analyst(Agent):\n    report: Report\n    async def summarize(self, r: Report) -> Summary:\n        \"\"\"Summarize, citing sections.\"\"\"\n        ...",
+   "modules": [
+    {
+     "file": "README.md:44",
+     "label": "class-as-agent surface",
+     "line": 44,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/README.md#L44-L70"
+    },
+    {
+     "file": "src/nooa/ellipsis_detection.py:83",
+     "label": "ellipsis detection",
+     "line": 83,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/ellipsis_detection.py#L83-L125"
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "node": "metaclass",
+   "title": "AgentMeta wraps at class definition",
+   "code": "metaclass.py:52",
+   "narrative": "The metaclass inspects the class namespace as the class is created: async plus ellipsis becomes a generation method, everything else gets tracing only. yield plus ... is rejected here, because generation commits one result.",
+   "representation": "class creation\n  async + ...  -> generation method\n  real body    -> deterministic Python\n  yield + ...  -> TypeError",
+   "modules": [
+    {
+     "file": "src/nooa/metaclass.py:52",
+     "label": "AgentMeta.__new__ wrapping",
+     "line": 52,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/metaclass.py#L52-L143"
+    },
+    {
+     "file": "src/nooa/metaclass.py:216",
+     "label": "yield+ellipsis rejection",
+     "line": 216,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/metaclass.py#L216-L277"
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "node": "instance",
+   "title": "Instance holds live state",
+   "code": "agent.py:135",
+   "narrative": "The agent is a live object. self.context and self.events always exist but are hidden from the model by default; subclasses opt in per instance. Everything public is visible unless hidden explicitly.",
+   "representation": "agent = Analyst(llm=...)\nself.report        # live object\nself.context       # hidden by default\nself.events        # hidden by default",
+   "modules": [
+    {
+     "file": "src/nooa/agent.py:135",
+     "label": "hidden context/events fields",
+     "line": 135,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/agent.py#L135-L136"
+    },
+    {
+     "file": "src/nooa/agent.py:332",
+     "label": "opt-in visibility",
+     "line": 332,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/agent.py#L332-L338"
+    }
+   ]
+  },
+  {
+   "step": 4,
+   "node": "surface",
+   "title": "Visibility is tool selection",
+   "code": "skill_registry.py:1572",
+   "narrative": "There is no tool registry. Visible methods, skills and MCP tools generated as typed methods are the tool surface, documented to the model as doc(self). The model can even activate skills itself by calling a method.",
+   "representation": "doc(self) -> visible methods + fields\nself.skills.activate(['name'])\nself.<mcp_tool>(...)  # generated method",
+   "modules": [
+    {
+     "file": "src/nooa/skill_registry.py:1572",
+     "label": "model self-activation prompt",
+     "line": 1572,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/skill_registry.py#L1572-L1572"
+    },
+    {
+     "file": "src/nooa/mcp/tool.py:577",
+     "label": "MCP dynamic typed methods",
+     "line": 577,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/mcp/tool.py#L577-L678"
+    }
+   ]
+  },
+  {
+   "step": 5,
+   "node": "contextview",
+   "title": "Context view assembles the prompt",
+   "code": "default_context_view.py:195",
+   "narrative": "System prompt from the class docstring, self block from doc(type(self)), dynamic state re-evaluated per turn. History is append-only; a live-context snapshot is appended at least every five turns and replayed byte-for-byte.",
+   "representation": "<system_prompt> class docstring\n<self> doc(type(self))\nhistory (append-only, prefix-stable)\nlive state snapshot <=5 turns old",
+   "modules": [
+    {
+     "file": "src/nooa/default_context_view.py:195",
+     "label": "self block = doc(type(self))",
+     "line": 195,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/default_context_view.py#L195-L203"
+    },
+    {
+     "file": "src/nooa/context_blocks/live_context.py:3",
+     "label": "appended live context policy",
+     "line": 3,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/context_blocks/live_context.py#L3-L36"
+    }
+   ]
+  },
+  {
+   "step": 6,
+   "node": "codeact",
+   "title": "CodeAct loop, unbounded by default",
+   "code": "codeact.py:966",
+   "narrative": "The default strategy owns the loop and exposes exactly two provider tools. max_iterations defaults to None; the error budget (3) is the only default stop. Text-only replies are nudged back, aborting after three.",
+   "representation": "tools = [execute_python, return_result]\nmax_iterations = None  # unbounded\nmax_retries = 3        # error budget",
+   "modules": [
+    {
+     "file": "src/nooa/strategies/codeact.py:966",
+     "label": "two provider tools",
+     "line": 966,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/strategies/codeact.py#L966-L971"
+    },
+    {
+     "file": "src/nooa/config/strategy_config.py:89",
+     "label": "unbounded iterations default",
+     "line": 89,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/config/strategy_config.py#L82-L102"
+    }
+   ]
+  },
+  {
+   "step": 7,
+   "node": "cell",
+   "title": "Cell runs in-process on live objects",
+   "code": "codeact.py:1009",
+   "narrative": "Generated code runs in a persistent namespace in the agent process, with parameters as live locals. AST deny-lists are guardrails, not a security boundary; the OS sandbox backend was removed, isolation is external.",
+   "representation": "execute_python:\n  data = self.load()      # live object\n  result = analyze(data)  # in-process\n  return_result(result)   # by reference",
+   "modules": [
+    {
+     "file": "src/nooa/strategies/codeact.py:1009",
+     "label": "in-cell return_result by reference",
+     "line": 1009,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/strategies/codeact.py#L1009-L1009"
+    },
+    {
+     "file": "src/nooa/runtime/restrictions.py:8",
+     "label": "guardrails not a boundary",
+     "line": 8,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/runtime/restrictions.py#L8-L15"
+    }
+   ]
+  },
+  {
+   "step": 8,
+   "node": "validate",
+   "title": "Typed return, retry on invalid",
+   "code": "codeact.py:2522",
+   "narrative": "The return value is validated by a Pydantic wrapper around the annotated type, plus developer postconditions. Invalid results return as cell errors the model can retry on. There is no outcome judge by default.",
+   "representation": "ReturnResultModel(result=value)\n  valid   -> typed result\n  invalid -> cell error, retry\n  judge   -> none by default",
+   "modules": [
+    {
+     "file": "src/nooa/strategies/codeact.py:2522",
+     "label": "Pydantic return wrapper",
+     "line": 2522,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/strategies/codeact.py#L2522-L2526"
+    },
+    {
+     "file": "src/nooa/strategy_validation.py:18",
+     "label": "invariant hooks",
+     "line": 18,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/strategy_validation.py#L18-L68"
+    }
+   ]
+  },
+  {
+   "step": 9,
+   "node": "events",
+   "title": "Events append, collapse archives",
+   "code": "events.py:228",
+   "narrative": "Collapse replaces a range with a summary event whose children stay reachable; originals are never deleted. Summarization is opt-in in core, default-on in interactive hosts at 75 percent of the window.",
+   "representation": "events: [1..22] -> collapse -> summary\nchildren_tags keep originals reachable\nsummarizer: opt-in core, 75% in hosts",
+   "modules": [
+    {
+     "file": "src/nooa/runtime/events.py:228",
+     "label": "collapse archives originals",
+     "line": 228,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/runtime/events.py#L228-L262"
+    },
+    {
+     "file": "src/nooa/interactive.py:333",
+     "label": "host summarizer default 75%",
+     "line": 333,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/interactive.py#L333-L358"
+    }
+   ]
+  },
+  {
+   "step": 10,
+   "node": "memory",
+   "title": "Memory curates, runtime co-curates",
+   "code": "manager.py:941",
+   "narrative": "The opt-in memory package lets the model remember and recall with typed records and live-state references re-resolved LIVE or DANGLING. The runtime also auto-writes and silently reinforces near-duplicates.",
+   "representation": "remember(...) -> typed record\nrecall var:report -> LIVE or DANGLING\ndedup cosine >= 0.92 reinforces",
+   "modules": [
+    {
+     "file": "packages/nooa-memory/src/nooa_memory/manager.py:941",
+     "label": "agent-curated memory tools",
+     "line": 941,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/packages/nooa-memory/src/nooa_memory/manager.py#L941-L1045"
+    },
+    {
+     "file": "packages/nooa-memory/src/nooa_memory/references.py:3",
+     "label": "live-state references",
+     "line": 3,
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/packages/nooa-memory/src/nooa_memory/references.py#L3-L22"
+    }
+   ]
+  }
+ ]
+}

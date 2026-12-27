@@ -1,0 +1,288 @@
+{
+ "edges": [
+  {
+   "from": "devclass",
+   "to": "metaclass",
+   "label": "class definition"
+  },
+  {
+   "from": "metaclass",
+   "to": "instance",
+   "label": "wrapped methods"
+  },
+  {
+   "from": "instance",
+   "to": "codeact",
+   "label": "generation call"
+  },
+  {
+   "from": "codeact",
+   "to": "contextview",
+   "label": "prompt blocks",
+   "label_dx": -10,
+   "label_dy": 18
+  },
+  {
+   "from": "contextview",
+   "to": "cell",
+   "label": "history + live state"
+  },
+  {
+   "from": "cell",
+   "to": "validate",
+   "label": "return_result(live var)"
+  },
+  {
+   "from": "validate",
+   "to": "instance",
+   "label": "typed result / retry",
+   "label_dx": 6,
+   "label_dy": -30
+  },
+  {
+   "from": "cell",
+   "to": "events",
+   "label": "append, never rewrite"
+  },
+  {
+   "from": "surface",
+   "to": "memory",
+   "label": "remember / recall",
+   "label_dx": -58,
+   "label_dy": -18
+  },
+  {
+   "from": "cell",
+   "to": "atom",
+   "label": "host authority; isolate outside"
+  },
+  {
+   "from": "cell",
+   "to": "strategies",
+   "label": "other strategies",
+   "label_dy": -20,
+   "label_dx": -52
+  }
+ ],
+ "nodes": [
+  {
+   "excerpt": "An agent is a Python class; async def ending in ... is implemented by an LLM strategy.",
+   "grade": "verified",
+   "h": 96,
+   "id": "devclass",
+   "label": "Developer agent class",
+   "links": [
+    {
+     "label": "README.md:44-70",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/README.md#L44-L70"
+    }
+   ],
+   "step": 1,
+   "sub": "fields, docstrings, types",
+   "w": 300,
+   "x": 20,
+   "y": 60
+  },
+  {
+   "excerpt": "Create new class with auto-wrapped methods.",
+   "grade": "verified",
+   "h": 96,
+   "id": "metaclass",
+   "label": "AgentMeta wraps at definition",
+   "links": [
+    {
+     "label": "metaclass.py:52-60",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/metaclass.py#L52-L60"
+    }
+   ],
+   "step": 2,
+   "sub": "src/nooa/metaclass.py",
+   "w": 300,
+   "x": 20,
+   "y": 190
+  },
+  {
+   "excerpt": "context: Annotated[\"ContextApi\", hidden, nosnapshot]",
+   "grade": "verified",
+   "h": 96,
+   "id": "instance",
+   "label": "Live agent instance (self)",
+   "links": [
+    {
+     "label": "agent.py:135-136",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/agent.py#L135-L136"
+    }
+   ],
+   "step": 3,
+   "sub": "src/nooa/agent.py",
+   "w": 300,
+   "x": 20,
+   "y": 320
+  },
+  {
+   "excerpt": "Your two tools: execute_python(code), return_result(value)",
+   "grade": "verified",
+   "h": 96,
+   "id": "codeact",
+   "label": "CodeAct strategy loop",
+   "links": [
+    {
+     "label": "codeact.py:966-971",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/strategies/codeact.py#L966-L971"
+    }
+   ],
+   "step": 6,
+   "sub": "src/nooa/strategies/codeact.py",
+   "w": 300,
+   "x": 20,
+   "y": 450
+  },
+  {
+   "excerpt": "self block is doc(type(self)); state re-evaluated per turn.",
+   "grade": "verified",
+   "h": 96,
+   "id": "contextview",
+   "label": "Context view builds prompt",
+   "links": [
+    {
+     "label": "default_context_view.py:195-203",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/default_context_view.py#L195-L203"
+    }
+   ],
+   "step": 5,
+   "sub": "default_context_view.py",
+   "w": 300,
+   "x": 430,
+   "y": 190
+  },
+  {
+   "excerpt": "Available Skills (activate with self.skills.activate(['name'])):",
+   "grade": "verified",
+   "h": 96,
+   "id": "surface",
+   "label": "Visible surface = tools",
+   "links": [
+    {
+     "label": "skill_registry.py:1572",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/skill_registry.py#L1572-L1572"
+    }
+   ],
+   "step": 4,
+   "sub": "doc(self), skills, MCP",
+   "w": 300,
+   "x": 430,
+   "y": 60
+  },
+  {
+   "excerpt": "call return_result(variable) from within execute_python(). This passes the variable directly.",
+   "grade": "verified",
+   "h": 96,
+   "id": "cell",
+   "label": "Cell namespace, live objects",
+   "links": [
+    {
+     "label": "codeact.py:1009",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/strategies/codeact.py#L1009-L1009"
+    }
+   ],
+   "step": 7,
+   "sub": "execution_namespace.py",
+   "w": 300,
+   "x": 430,
+   "y": 320
+  },
+  {
+   "excerpt": "class ReturnResultModel(BaseModel): result: T",
+   "grade": "verified",
+   "h": 96,
+   "id": "validate",
+   "label": "Typed return validation",
+   "links": [
+    {
+     "label": "codeact.py:2522-2526",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/strategies/codeact.py#L2522-L2526"
+    }
+   ],
+   "step": 8,
+   "sub": "Pydantic + invariants",
+   "w": 300,
+   "x": 430,
+   "y": 450
+  },
+  {
+   "excerpt": "live-context snapshot recorded into history, replayed byte-for-byte; strict prefix-extension.",
+   "grade": "verified",
+   "h": 96,
+   "id": "events",
+   "label": "Append-only event history",
+   "links": [
+    {
+     "label": "live_context.py:3-36",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/context_blocks/live_context.py#L3-L36"
+    }
+   ],
+   "step": 9,
+   "sub": "live context <=5 turns",
+   "w": 300,
+   "x": 840,
+   "y": 190
+  },
+  {
+   "excerpt": "MemoryConfig.enabled defaults False; agent-curated remember/recall tools.",
+   "grade": "verified",
+   "h": 96,
+   "id": "memory",
+   "label": "Memory package (opt-in)",
+   "links": [
+    {
+     "label": "config.py:144-148",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/packages/nooa-memory/src/nooa_memory/config.py#L144-L148"
+    }
+   ],
+   "step": 10,
+   "sub": "packages/nooa-memory",
+   "w": 300,
+   "x": 840,
+   "y": 60
+  },
+  {
+   "excerpt": "All-decide agents need no chat LLM; probabilities from decision adapters.",
+   "grade": "verified",
+   "h": 96,
+   "id": "strategies",
+   "label": "Predict / Decide strategies",
+   "links": [
+    {
+     "label": "decide.py:14-75",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/src/nooa/strategies/decide.py#L14-L75"
+    }
+   ],
+   "step": 11,
+   "sub": "typed call, decision model",
+   "w": 300,
+   "x": 840,
+   "y": 320
+  },
+  {
+   "excerpt": "Configuration is discovery, not trust. The person must approve the fingerprint; the agent cannot.",
+   "grade": "verified",
+   "h": 96,
+   "id": "atom",
+   "label": "Atom + external isolation",
+   "links": [
+    {
+     "label": "mcp_servers.py:11-16",
+     "url": "https://github.com/NVIDIA-NeMo/labs-OO-Agents/blob/e3af2cb23214c1b1e7ff6f6d34839d639125c728/packages/nooa-atom/src/nooa_atom/skills/mcp_servers.py#L11-L16"
+    }
+   ],
+   "step": 12,
+   "sub": "nooa-atom, OpenShell",
+   "w": 300,
+   "x": 840,
+   "y": 450
+  }
+ ],
+ "repo": "https://github.com/NVIDIA-NeMo/labs-OO-Agents",
+ "sha": "e3af2cb23214c1b1e7ff6f6d34839d639125c728",
+ "title": "NOOA \u2014 the class is the harness, the loop is a method"
+}

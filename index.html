@@ -446,6 +446,16 @@
     </div>
   </div>
 
+  <div class="article" id="nooa">
+    <h2>#34 &mdash; NOOA: the class is the harness</h2>
+    <p>NOOA &mdash; NVIDIA-labs Object Oriented Agents &mdash; dissolves the harness into an ordinary Python class: fields are state, methods are capabilities, the docstring is the system prompt, annotations are contracts, and an <code>async def</code> ending in <code>...</code> is implemented at runtime by a model while real bodies stay deterministic. There is no graph and no tool registry; visibility is tool selection, so everything public is documented to the model as <code>doc(self)</code> and callable as <code>self.&lt;something&gt;</code> inside a code cell. The default CodeAct strategy gives the model exactly two provider tools and a persistent namespace where arguments arrive as live objects and results return by reference &mdash; bounded previews in the prompt, real values in the process. History appends and never rewrites, buying prompt-cache stability with up to five turns of staleness instead of compacting. The posture is capability-first and honestly documented: generated code runs in the agent process with imports allowed, iterations unbounded by default, no approval gate in core, and the in-framework OS sandbox deleted by owner decision in favour of external isolation. Contracts are strong &mdash; a result is validated against its annotation &mdash; but nothing judges whether it was <em>good</em>, and a few knobs (Predict conditions, <code>max_tool_calls</code>, <code>max_event_tokens</code>) are accepted yet inert. A small surface over roughly 106,000 lines of core.</p>
+    <div class="links">
+      <a class="primary" href="nooa/trace.html">Follow one generation-method call end to end</a>
+      <a href="diagrams/template.html?data=../nooa/diagrams/nooa.json">Interactive diagram</a>
+      <a href="nooa/">Read the article</a>
+    </div>
+  </div>
+
   <div class="article">
     <h2>Field Notes &mdash; shorter pieces between teardowns</h2>
     <p>Not every system worth dissecting runs an agent loop. Field Notes are
