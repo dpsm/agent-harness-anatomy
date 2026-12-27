@@ -1,0 +1,100 @@
+{
+ "title": "One turn as an event chain - no loop iteration",
+ "subtitle": "Each handler appends the event the next handler consumes; dispatch is synchronous inside append()",
+ "participants": [
+  "User",
+  "Event log",
+  "Reactor",
+  "Projection",
+  "Model (pi-ai)",
+  "cli tool / shell"
+ ],
+ "messages": [
+  {
+   "from": 0,
+   "to": 1,
+   "label": "append USER_MESSAGE"
+  },
+  {
+   "from": 1,
+   "to": 2,
+   "label": "dispatch _onUserMessage"
+  },
+  {
+   "from": 2,
+   "to": 1,
+   "label": "append AGENT_TURN_REQUESTED (caused_by message)"
+  },
+  {
+   "from": 2,
+   "to": 3,
+   "label": "buildContext(max_tokens)"
+  },
+  {
+   "dashed": true,
+   "from": 3,
+   "to": 2,
+   "label": "8 of 78 types, sanitized, compaction boundary applied"
+  },
+  {
+   "from": 2,
+   "to": 1,
+   "label": "append LLM_CALL_REQUESTED"
+  },
+  {
+   "from": 2,
+   "to": 4,
+   "label": "stream completion"
+  },
+  {
+   "dashed": true,
+   "from": 4,
+   "to": 2,
+   "label": "chunks (notified to UI, never persisted)"
+  },
+  {
+   "from": 2,
+   "to": 1,
+   "label": "append AGENT_MESSAGE_END (full content)"
+  },
+  {
+   "from": 2,
+   "to": 2,
+   "label": "resolve cli string, classify resolved command"
+  },
+  {
+   "from": 2,
+   "to": 1,
+   "label": "append INTENT_TOOL_CALL per call"
+  },
+  {
+   "from": 2,
+   "to": 5,
+   "label": "execute (table command or shell)"
+  },
+  {
+   "dashed": true,
+   "from": 5,
+   "to": 2,
+   "label": "result"
+  },
+  {
+   "from": 2,
+   "to": 1,
+   "label": "append TOOL_EXECUTION_END, FILE_MUTATION_APPLIED"
+  },
+  {
+   "from": 2,
+   "to": 1,
+   "label": "append TOOL_RESULTS_AGGREGATED"
+  },
+  {
+   "note": "loop",
+   "span": [
+    1,
+    3
+   ],
+   "text": "loop back = TURN_REQUESTED again, or TURN_COMPLETED"
+  }
+ ]
+}

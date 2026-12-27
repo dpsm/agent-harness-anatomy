@@ -1,0 +1,325 @@
+{
+ "title": "Pizza 0.7.0 - no loop, a reactor over an event log",
+ "repo": "https://github.com/pizza-agent/pizza",
+ "sha": "4aa102046caf02412b03974da2941639e5a3b385",
+ "nodes": [
+  {
+   "id": "user",
+   "label": "User, channels, _tell, _cron",
+   "sub": "TUI / web / desktop / gateway / scheduler",
+   "x": 20,
+   "y": 60,
+   "w": 300,
+   "h": 96,
+   "step": 1,
+   "excerpt": "Pizza is an event-driven agent, without while true. Every conversation, tool call, and file edit is an event in an immutable log.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "README.md:5",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/README.md#L5"
+    }
+   ]
+  },
+  {
+   "id": "reactor",
+   "label": "Reactor - 16 handlers",
+   "sub": "src/core/runtime/reactor.ts, turn-state.ts",
+   "x": 20,
+   "y": 190,
+   "w": 300,
+   "h": 96,
+   "step": 2,
+   "excerpt": "Each handler reacts to an appended event by appending more events; liveness state lives in TurnState, facts in the log.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "reactor.ts:1-35",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/runtime/reactor.ts#L1-L35"
+    }
+   ]
+  },
+  {
+   "id": "cli",
+   "label": "One cli tool, command table",
+   "sub": "src/core/tools/cli.ts, command-resolve.ts",
+   "x": 20,
+   "y": 320,
+   "w": 300,
+   "h": 96,
+   "step": 3,
+   "excerpt": "Schema is {command: string, timeout?: int}; resolution against the table happens before approval.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "cli.ts:1-25",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/tools/cli.ts#L1-L25"
+    }
+   ]
+  },
+  {
+   "id": "shell",
+   "label": "Host shell + table execution",
+   "sub": "src/core/tools/shell.ts (no sandbox by default)",
+   "x": 20,
+   "y": 450,
+   "w": 300,
+   "h": 96,
+   "step": 4,
+   "excerpt": "Plain local spawn, full parent env inherited; shell policy is documented as not a security boundary.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "shell.ts:65-119",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/tools/shell.ts#L65-L119"
+    }
+   ]
+  },
+  {
+   "id": "log",
+   "label": "Event log (append-only)",
+   "sub": "src/core/event-store/ - 78 types, caused_by",
+   "x": 520,
+   "y": 60,
+   "w": 300,
+   "h": 96,
+   "step": 5,
+   "excerpt": "append/appendBatch are the only writes; sequence assigned inside BEGIN IMMEDIATE; chunks notified, never persisted.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "sqlite-store.ts:85-135",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/event-store/sqlite-store.ts#L85-L135"
+    }
+   ]
+  },
+  {
+   "id": "model",
+   "label": "Model providers (pi-ai)",
+   "sub": "@earendil-works/pi-ai 1.10.0",
+   "x": 520,
+   "y": 190,
+   "w": 300,
+   "h": 96,
+   "step": 6,
+   "excerpt": "Provider streaming from pi libraries; the loop is not pi's because there is no loop.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "package.json",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/package.json#L2-L5"
+    }
+   ]
+  },
+  {
+   "id": "projection",
+   "label": "Context projection (8 of 78)",
+   "sub": "src/core/projection/session-projection.ts",
+   "x": 520,
+   "y": 320,
+   "w": 300,
+   "h": 96,
+   "step": 7,
+   "excerpt": "Only 8 event types reach the model; tool pairing sanitized on every build.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "session-projection.ts:22-32",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/projection/session-projection.ts#L22-L32"
+    }
+   ]
+  },
+  {
+   "id": "memory",
+   "label": "Memory (pull-only)",
+   "sub": "personal-memory.ts, main-agent files",
+   "x": 520,
+   "y": 450,
+   "w": 300,
+   "h": 96,
+   "step": 8,
+   "excerpt": "_context remember writes JSON outside the log; explicitness is prompt-guided, not gated.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "personal-memory.ts:5-36",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/context/personal-memory.ts#L5-L36"
+    }
+   ]
+  },
+  {
+   "id": "surfaces",
+   "label": "Surfaces are projections",
+   "sub": "web / desktop / TUI timeline + session tree",
+   "x": 1020,
+   "y": 60,
+   "w": 300,
+   "h": 96,
+   "step": 9,
+   "excerpt": "Your UI, the LLM context, and the session tree are all projections of that log.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "README.md:5",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/README.md#L5"
+    }
+   ]
+  },
+  {
+   "id": "gate",
+   "label": "Intent classifier + approval",
+   "sub": "src/core/intent/classifier.ts",
+   "x": 1020,
+   "y": 190,
+   "w": 300,
+   "h": 96,
+   "step": 10,
+   "excerpt": "Deterministic categories over the resolved command; product defaults safe_mode false, force_approval excepted.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "classifier.ts:52-60",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/intent/classifier.ts#L52-L60"
+    }
+   ]
+  },
+  {
+   "id": "branch",
+   "label": "Branching + _why provenance",
+   "sub": "history-tree, fork, provenance/why.ts",
+   "x": 1020,
+   "y": 320,
+   "w": 300,
+   "h": 96,
+   "step": 11,
+   "excerpt": "Zero-copy fork by descriptor; _why walks caused_by deterministically, no model call.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "why.ts:1-6",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/provenance/why.ts#L1-L6"
+    }
+   ]
+  },
+  {
+   "id": "compaction",
+   "label": "Compaction (mask / summary)",
+   "sub": "src/core/compaction/compaction-engine.ts",
+   "x": 1020,
+   "y": 450,
+   "w": 300,
+   "h": 96,
+   "step": 12,
+   "excerpt": "Returns first_kept_event_id; projections ignore the prefix, the log is never mutated.",
+   "grade": "verified",
+   "links": [
+    {
+     "label": "compaction-engine.ts:1-7",
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/compaction/compaction-engine.ts#L1-L7"
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "from": "user",
+   "to": "log",
+   "label": "USER_MESSAGE append",
+   "label_t": 0.5,
+   "label_dy": -40
+  },
+  {
+   "from": "surfaces",
+   "to": "log",
+   "label": "timeline projection",
+   "label_t": 0.5,
+   "label_dy": -24
+  },
+  {
+   "from": "log",
+   "to": "reactor",
+   "label": "sync dispatch",
+   "label_t": 0.28,
+   "label_dy": 6
+  },
+  {
+   "from": "reactor",
+   "to": "log",
+   "label": "intent/execution events",
+   "label_t": 0.18,
+   "label_dy": -34
+  },
+  {
+   "from": "reactor",
+   "to": "model",
+   "label": "LLM call via pi-ai",
+   "label_t": 0.5,
+   "label_dy": -16
+  },
+  {
+   "from": "model",
+   "to": "reactor",
+   "label": "MESSAGE_END + calls",
+   "label_t": 0.5,
+   "label_dx": -50,
+   "label_dy": 24
+  },
+  {
+   "from": "reactor",
+   "to": "projection",
+   "label": "buildContext / call"
+  },
+  {
+   "from": "projection",
+   "to": "reactor",
+   "label": "8/78 types, sanitized",
+   "label_dx": -10,
+   "label_dy": 30
+  },
+  {
+   "from": "reactor",
+   "to": "cli",
+   "label": "resolve, then INTENT"
+  },
+  {
+   "from": "cli",
+   "to": "gate",
+   "label": "resolved command"
+  },
+  {
+   "from": "gate",
+   "to": "cli",
+   "label": "category / verdict",
+   "label_dy": 30
+  },
+  {
+   "from": "cli",
+   "to": "shell",
+   "label": "exec / shell fallthrough"
+  },
+  {
+   "from": "cli",
+   "to": "memory",
+   "label": "remember / recall"
+  },
+  {
+   "from": "memory",
+   "to": "projection",
+   "label": "pull-only"
+  },
+  {
+   "from": "compaction",
+   "to": "projection",
+   "label": "first_kept boundary",
+   "label_t": 0.45,
+   "label_dy": 36
+  },
+  {
+   "from": "branch",
+   "to": "projection",
+   "label": "fork range / _why walk",
+   "label_t": 0.62,
+   "label_dy": -34
+  }
+ ]
+}

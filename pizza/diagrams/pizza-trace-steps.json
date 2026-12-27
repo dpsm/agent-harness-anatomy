@@ -1,0 +1,205 @@
+{
+ "title": "One fix, as an event chain - Pizza 0.7.0",
+ "example_input": "\"Fix the failing test and tell me what was wrong\": context projected from the log, one cli tool resolved before approval, intent recorded before execution, and the loop back is just another event.",
+ "note": "Every module link pins the exact commit this teardown is based on - pizza-agent/pizza @ 4aa1020, tag 0.7.0.",
+ "repo": "https://github.com/pizza-agent/pizza",
+ "sha": "4aa102046caf02412b03974da2941639e5a3b385",
+ "steps": [
+  {
+   "step": 1,
+   "node": "user",
+   "title": "The message becomes an event",
+   "code": "reactor.ts:532",
+   "narrative": "\"Fix the failing test\" is appended as USER_MESSAGE. The handler checks nothing else is in flight, runs beforeAgentStart hooks, and emits AGENT_THINKING_START then AGENT_TURN_REQUESTED, caused_by the message.",
+   "representation": "log append:\n  USER_MESSAGE (seq n)\n  AGENT_THINKING_START (caused_by n)\n  AGENT_TURN_REQUESTED {reason: user_message}",
+   "modules": [
+    {
+     "file": "src/core/runtime/reactor.ts:532",
+     "label": "_onUserMessage",
+     "line": 532,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/runtime/reactor.ts#L532"
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "node": "projection",
+   "title": "Context is projected, not stored",
+   "code": "session-projection.ts:22",
+   "narrative": "buildContext queries only the 8 model-visible event types in the session range, applies the compaction boundary, and sanitizes tool pairing. The built context is stashed for the next handler across the synchronous event boundary.",
+   "representation": "context = projection(log):\n  8 of 78 types admitted\n  compaction prefix ignored\n  tool pairing repaired",
+   "modules": [
+    {
+     "file": "src/core/projection/session-projection.ts:22",
+     "label": "CONTEXT_RELEVANT_EVENT_TYPES",
+     "line": 22,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/projection/session-projection.ts#L22"
+    },
+    {
+     "file": "src/core/projection/context-sanitizer.ts:52",
+     "label": "sanitizeToolPairing",
+     "line": 52,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/projection/context-sanitizer.ts#L52"
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "node": "model",
+   "title": "The model streams; chunks never persist",
+   "code": "sqlite-store.ts:103",
+   "narrative": "AGENT_MESSAGE_START, then chunks notified to the UI but never inserted into the log, then AGENT_MESSAGE_END with full content. The log stores completed facts, not the stream.",
+   "representation": "persisted: MESSAGE_START, MESSAGE_END\nnotified only: MESSAGE_CHUNK x N\nsequence consumed by chunks: none",
+   "modules": [
+    {
+     "file": "src/core/event-store/sqlite-store.ts:103",
+     "label": "chunk non-persistence",
+     "line": 103,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/event-store/sqlite-store.ts#L103"
+    },
+    {
+     "file": "src/core/runtime/reactor.ts:794",
+     "label": "_onLlmCallRequested",
+     "line": 794,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/runtime/reactor.ts#L794"
+    }
+   ]
+  },
+  {
+   "step": 4,
+   "node": "cli",
+   "title": "One cli call, resolved before approval",
+   "code": "command-resolve.ts:168",
+   "narrative": "The model calls cli with a command string. Resolution against the table is pure and never executes: _read plus parsed params, cached in the session-owned cache keyed by tool-call id.",
+   "representation": "cli {_read test/app.test.ts}\n  -> resolved {_read, params}\n  -> cached[tool_call_id]",
+   "modules": [
+    {
+     "file": "src/core/tools/command-resolve.ts:168",
+     "label": "resolveCliCommand",
+     "line": 168,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/tools/command-resolve.ts#L168"
+    },
+    {
+     "file": "src/core/tools/cli.ts:243",
+     "label": "cli tool + resolved cache",
+     "line": 243,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/tools/cli.ts#L243"
+    }
+   ]
+  },
+  {
+   "step": 5,
+   "node": "gate",
+   "title": "The classifier sees structure, not a string",
+   "code": "classifier.ts:52",
+   "narrative": "The command's own classify picks the category: _read is file_read. Under the shipped default safe_mode=false nothing is asked; only _desktop force_approval would stop this call.",
+   "representation": "category = file_read\nsafe_mode = false (product default)\nrequires_approval = false",
+   "modules": [
+    {
+     "file": "src/core/intent/classifier.ts:52",
+     "label": "classifier defaults + safe_mode",
+     "line": 52,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/intent/classifier.ts#L52"
+    },
+    {
+     "file": "src/core/session/session-facade-factory.ts:448",
+     "label": "safe_mode wiring",
+     "line": 448,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/session/session-facade-factory.ts#L448"
+    }
+   ]
+  },
+  {
+   "step": 6,
+   "node": "log",
+   "title": "Intent is recorded before execution",
+   "code": "reactor.ts:1043",
+   "narrative": "INTENT_TOOL_CALL is appended carrying the classification, before anything runs. This is the event approval, provenance and crash recovery all key off.",
+   "representation": "log append:\n  INTENT_TOOL_CALL {resolved, category}\n  caused_by AGENT_MESSAGE_END",
+   "modules": [
+    {
+     "file": "src/core/runtime/reactor.ts:1043",
+     "label": "resolve -> classify -> INTENT",
+     "line": 1043,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/runtime/reactor.ts#L1043"
+    }
+   ]
+  },
+  {
+   "step": 7,
+   "node": "shell",
+   "title": "Execution is bracketed by events",
+   "code": "reactor.ts:1212",
+   "narrative": "Extension tool_call hooks get a clone; any mutation vs the approved originals blocks the call. Then TOOL_EXECUTION_START/END bracket the run, and FILE_MUTATION_APPLIED records the edit as model-visible context.",
+   "representation": "hook mutation? -> block\nTOOL_EXECUTION_START\n... _edit runs ...\nTOOL_EXECUTION_END + FILE_MUTATION_APPLIED",
+   "modules": [
+    {
+     "file": "src/core/runtime/reactor.ts:1174",
+     "label": "extension gate + _executeTool",
+     "line": 1174,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/runtime/reactor.ts#L1174"
+    }
+   ]
+  },
+  {
+   "step": 8,
+   "node": "reactor",
+   "title": "Aggregation decides: loop back or complete",
+   "code": "reactor.ts:1395",
+   "narrative": "TOOL_RESULTS_AGGREGATED fires when the batch joins. Exactly one of: interaction hold, stuck-loop detector (6 identical rounds), or AGENT_TURN_REQUESTED again. There is no step limit.",
+   "representation": "aggregated ->\n  interaction_pending? complete\n  6 identical rounds? complete\n  else TURN_REQUESTED (the loop back)",
+   "modules": [
+    {
+     "file": "src/core/runtime/reactor.ts:1395",
+     "label": "_onToolResultsAggregated",
+     "line": 1395,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/runtime/reactor.ts#L1395"
+    }
+   ]
+  },
+  {
+   "step": 9,
+   "node": "compaction",
+   "title": "Compaction moves a boundary, deletes nothing",
+   "code": "compaction-engine.ts:1",
+   "narrative": "After completion, if context crossed 80% of the window, hybrid compaction masks old tool results first and summarizes only if masking is not enough. COMPACTION_END records first_kept_event_id; the log keeps everything.",
+   "representation": "mask old results >= 500 chars\naccept if <= 0.8 x threshold\nelse LLM summary\nlog: unchanged",
+   "modules": [
+    {
+     "file": "src/core/compaction/compaction-engine.ts:21",
+     "label": "hybrid compaction",
+     "line": 21,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/compaction/compaction-engine.ts#L21"
+    },
+    {
+     "file": "src/core/compaction/tool-result-masking.ts:1",
+     "label": "masking",
+     "line": 1,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/compaction/tool-result-masking.ts#L1"
+    }
+   ]
+  },
+  {
+   "step": 10,
+   "node": "branch",
+   "title": "Provenance and branching stay available",
+   "code": "why.ts:213",
+   "narrative": "Later, _why walks the caused_by chain from the file mutation back to the user message, deterministically. _history_tree can fork from any message, zero-copy, because context is a range projection.",
+   "representation": "_why src/app.ts:\n  USER_MESSAGE -> MESSAGE_END -> INTENT\n  -> EXECUTION_END -> FILE_MUTATION\nfork: descriptor over event range",
+   "modules": [
+    {
+     "file": "src/core/provenance/why.ts:213",
+     "label": "buildWhy causal walk",
+     "line": 213,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/provenance/why.ts#L213"
+    },
+    {
+     "file": "src/core/projection/session-manager.ts:188",
+     "label": "zero-copy fork",
+     "line": 188,
+     "url": "https://github.com/pizza-agent/pizza/blob/4aa102046caf02412b03974da2941639e5a3b385/src/core/projection/session-manager.ts#L188"
+    }
+   ]
+  }
+ ]
+}
