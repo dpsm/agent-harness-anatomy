@@ -446,6 +446,16 @@
     </div>
   </div>
 
+  <div class="article" id="pizza">
+    <h2>#32 &mdash; Pizza: no loop, a reactor over an event log</h2>
+    <p>An event-driven agent that deletes the loop entirely: an append-only SQLite event log &mdash; 78 event types, every event carrying a <code>caused_by</code> link &mdash; and a reactor of 16 handlers that react to appended events by appending more, so the &ldquo;loop back&rdquo; is just the aggregation handler emitting the turn-requested event again. Everything the model sees is a projection: 8 of the 78 types reach context, rebuilt and repaired per call, and compaction moves a first-kept boundary and deletes nothing, which is what makes zero-copy forking from any message and <code>_why</code> &mdash; &ldquo;why did this file change&rdquo; answered by walking causality, deterministically, no model call &mdash; cheap enough to hand to the model itself. The model gets one built-in <code>cli</code> tool, resolved against a command table before approval, so the deterministic classifier judges a structured command rather than a string; the resolution is pinned per tool-call id and post-approval mutation is rejected outright. The honest seams are in the article too: liveness state lives in memory despite the statelessness claim in the reactor&rsquo;s own header, dead envelope fields and an unwired goal system promise more than runs, and the best resolution-then-approval gate in the series ships with <code>safe_mode: false</code> &mdash; auto-running everything but desktop destruction.</p>
+    <div class="links">
+      <a class="primary" href="pizza/trace.html">Follow one fix, as an event chain</a>
+      <a href="diagrams/template.html?data=../pizza/diagrams/pizza.json">Interactive diagram</a>
+      <a href="pizza/">Read the article</a>
+    </div>
+  </div>
+
   <div class="article">
     <h2>Field Notes &mdash; shorter pieces between teardowns</h2>
     <p>Not every system worth dissecting runs an agent loop. Field Notes are
